@@ -81,12 +81,18 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .lcd .chart line{stroke:#7dffc022}.lcd .chart path{stroke:#6dffb4}.lcd .chart .base{stroke:#7dffc055}.lcd .chart .dry{stroke:#e8fff4}
 .lcd .chart text,.lcd .chart p{color:#8fe0b8;fill:#8fe0b8;margin:4px 0 0}.lcd svg[viewBox="0 0 590 300"] text{font-size:16px}
 @media(max-width:700px){.stomp.lcdunit{grid-template-columns:minmax(0,1fr)}.lcd{position:static}}
-/* amp head: covered frame with metal corners, cream piping and a carry handle on top */
-.amp{position:relative;margin:50px 0 14px;padding:18px;border:2px solid #000;border-radius:18px;box-shadow:0 14px 30px #000a,inset 0 0 0 2px #ffffff18;
+/* amp head and cabinet: covered frame with metal corners, cream piping and a carry handle on top */
+.amp{position:relative;margin:50px 0 14px;}
+.rig .amp{margin-bottom:6px}
+.cab{margin:0 auto 14px;box-sizing:border-box;width:100%}.cab.n2{width:74%;min-width:300px}.cab.n1{width:52%;min-width:260px}
+.amp,.cab{padding:18px;border:2px solid #000;border-radius:18px;box-shadow:0 14px 30px #000a,inset 0 0 0 2px #ffffff18;
  background:linear-gradient(135deg,#c9cbd1 0 14px,#6b6d74 22px,#0000 23px) top left/34px 34px no-repeat,linear-gradient(225deg,#c9cbd1 0 14px,#6b6d74 22px,#0000 23px) top right/34px 34px no-repeat,
  linear-gradient(45deg,#c9cbd1 0 14px,#6b6d74 22px,#0000 23px) bottom left/34px 34px no-repeat,linear-gradient(315deg,#c9cbd1 0 14px,#6b6d74 22px,#0000 23px) bottom right/34px 34px no-repeat,
  radial-gradient(#ffffff14 1px,#0000 1.5px) 0 0/5px 5px,radial-gradient(#0008 1px,#0000 1.5px) 2px 3px/5px 5px,var(--cover,#232327)}
 .amp .panel,.amp .grille{outline:2px solid var(--pipe,#d9cfb4);outline-offset:2px}.amp .grille{margin-top:12px}
+.cab .front{display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px;border-radius:8px;outline:2px solid var(--pipe);outline-offset:2px;background:var(--weave),var(--cloth)}
+.cab .front span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:4px;font-weight:700;color:#d8d8de}
+.cab.ten .cones b{width:78px;height:78px}.cab.ten .cones.quad{width:170px}
 .amp::before{content:'';position:absolute;left:50%;top:-34px;width:230px;height:24px;transform:translateX(-50%);border:11px solid #2d2d32;border-bottom:0;border-radius:44px 44px 0 0;box-shadow:inset 0 2px 0 #ffffff30,0 -1px 0 #ffffff30}
 .amp::after{content:'';position:absolute;left:50%;top:-13px;width:282px;height:12px;transform:translateX(-50%);
  background:linear-gradient(#d6d8de,#6b6d74) left/46px 100% no-repeat,linear-gradient(#d6d8de,#6b6d74) right/46px 100% no-repeat;border-radius:4px}
@@ -95,14 +101,14 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .amp.woven .grille{background:var(--weave),var(--cloth,#111114)}
 .amp.light .panel,.amp.light .panel .knob output{color:#141416}.amp.light .panel select{color:#f2f2f6}.amp.light .panel button.dot:not(.on){border-color:#000a}.amp.light .tagged{outline-color:#141416;background:#0002}
 @media(max-width:600px){.stomp.flat h3{width:100%;text-align:center}}
-.grille{flex-direction:column;gap:12px;height:auto;min-height:150px;padding:14px}
+.grille{height:auto;min-height:0;padding:14px}
 .cones{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
 .cones b{width:96px;height:96px;border-radius:50%;opacity:.75;background:radial-gradient(circle,#55565e 0 12%,#17181c 14% 34%,#2b2c33 36%,#121317 62%,#4a4b53 64% 68%,#0c0c0e 70%)}
 .cones.quad{width:204px}
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v36</small></h1>
+<h1>Magicstomp Manager <small>v37</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -447,12 +453,12 @@ function amp(p,title,pars){
   const look=LOOKS[typeName];
   const box=el('div',{className:look&&look[2]?'amp light':'amp'},
     el('div',{className:'panel'},el('div',{className:'selects'},...pars.filter(isList).map(x=>control(p,x))),...pars.filter(x=>!isList(x)).map(x=>knob(p,x))),
-    cabinet(p,pars));
+    el('div',{className:'grille'},el('span',{textContent:typeName||'MAGICSTOMP'})));
   if(WEAVES[typeName]){box.className+=' woven';box.style.setProperty('--weave',WEAVES[typeName])}
   if(look)['cover','panel',null,'cloth','pipe'].forEach((n,k)=>{if(n)box.style.setProperty('--'+n,look[k])});
-  return box;
+  const cab=cabinet(p,pars);
+  return cab?el('div',{className:'rig'},box,cab):box;
 }
-// speakers and colour follow the chosen speaker simulation and amp type
 function isList(par){
   const all=options(PARAMS.tables[par[4]]);
   return all.length<=3&&all.some(x=>x[1] in SHAPES)||all.length===2||all.length<=40&&all.filter(x=>!/^(-?\d|Thru|Off)/.test(x[1])).length>all.length/2;
@@ -588,12 +594,23 @@ function toned(p,title,pars){
   box.style.setProperty('--h',hue);
   return box;
 }
+// the cabinet's size, colour and cloth follow the chosen speaker simulation: cover, cloth, piping, weave
+const CABS={
+  'American':['#c7ad76','#5c2b22','#f1e6c6',line(90,3,2,'#f0c9a02e')+','+line(0,5,2,'#0005')],
+  'British':['#19191b','#2a251d','#e8dcb8',WEAVES['Lead 1']],
+  'Modern':['#0e0e10','#0c0c0e','#aeb2ba',WEAVES['Heavy 1']],
+  'YAMAHA':['#1c2740','#14161c','#9fb4d8',line(45,3,1,'#9fb4d833')+','+line(-45,3,1,'#9fb4d833')],
+  'Hybrid':['#1d3a2c','#3d3a2c','#d8c48a',WEAVES['Crunch 2']],
+  '':['#b08d57','#4a2f22','#efe3c2',WEAVES['Drive 1']]}; // the 10 inch cabinets
 function cabinet(p,pars){
   const chosen=name=>{const par=pars.find(x=>x[3]===name);if(!par)return '';
     const hit=options(PARAMS.tables[par[4]]).find(x=>x[0]===get(p,par[0],par[1]));return hit?hit[1]:''};
-  const spk=chosen('Speaker Simulator'),size=spk.match(/(\d)\s*x\s*\d+/i),count=size?+size[1]:spk&&spk!=='Off'?1:0;
-  const cab=el('div',{className:'grille'},el('div',{className:count===4?'cones quad':'cones'},...Array.from({length:count},()=>el('b'))),
-    el('span',{textContent:[chosen('Amp Type')||'MAGICSTOMP',spk==='Off'?'no speaker':spk].filter(Boolean).join(' · ')}));
+  const spk=chosen('Speaker Simulator'),size=spk.match(/(\d)\s*x\s*(\d+)/i);
+  if(!size)return null; // no speaker simulation: just the amp head
+  const count=+size[1],inch=+size[2],maker=spk.slice(0,size.index).trim(),[cover,cloth,pipe,weave]=CABS[maker]||CABS[''];
+  const cab=el('div',{className:'cab n'+count+(inch<12?' ten':'')},el('div',{className:'front'},
+    el('div',{className:count===4?'cones quad':'cones'},...Array.from({length:count},()=>el('b'))),el('span',{textContent:spk})));
+  for(const [n,v] of [['cover',cover],['cloth',cloth],['pipe',pipe],['weave',weave]])cab.style.setProperty('--'+n,v);
   return cab;
 }
 // which setting each of the pedal's three knobs turns
