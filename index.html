@@ -55,6 +55,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .switch input:checked::after{left:22px;background:#ff8a2a}
 .chart{background:#0b0c10;border-radius:10px;padding:6px}.chart svg{display:block;width:100%}.chart line{stroke:#ffffff1c}.chart path{fill:none;stroke-width:2}
 .chart text{fill:#a7a2b8;font-size:10px;text-anchor:middle}
+.filters.bands .voice:first-child{grid-column:auto}.bands .knob{width:72px}
 .stomp.white{color:#17171a;background:linear-gradient(160deg,#f4f4f2,#c9c9c6);border-color:#fff}.stomp.white .knob output{color:#17171a}
 .stomp.white .tagged{outline-color:#17171a;background:#0002}
 .stomp.red{background:linear-gradient(160deg,#c03a32,#6e1a17);border-color:#e0665e}
@@ -73,7 +74,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v22</small></h1>
+<h1>Magicstomp Manager <small>v23</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -375,7 +376,7 @@ function knob(p,[o,l,,label,ti]){
   input.oninput=()=>{const i=+input.value;set(p,o,l,all[i][0]);out.textContent=all[i][1];turn();live(o,l);touched()};
   input.setAttribute('aria-label',label);turn();
   dial.onwheel=e=>{e.preventDefault();input.value=+input.value+(e.deltaY<0?1:-1);input.oninput()};
-  return mark(el('div',{className:'knob'},el('div',{textContent:label.replace('Freqency','Frequency')}),dial,out),o);
+  return mark(el('div',{className:'knob'},el('div',{textContent:label.replace('Freqency','Frequency').replace('(?)','')}),dial,out),o);
 }
 function amp(p,title,pars){
   return el('div',{className:'amp'},
@@ -444,6 +445,23 @@ function multiFilter(p,groups){
     el('div',{className:'knobs'},...pars.filter(x=>!isList(x)).map(x=>knob(p,x))),...pars.filter(isList).map(x=>control(p,x))));
   const box=el('div',{className:'stomp pitch'},el('h3',{textContent:typeOf(p)}),filterChart(p,groups),el('div',{className:'voices filters'},...sections),el('footer',{},el('i'),el('b')));
   box.style.setProperty('--h',275);
+  return box;
+}
+// pedals with a tone section: main settings on top, then each frequency with its gain
+const BANDS=[['LSH','Low shelf'],['EQ','Mid EQ'],['HSH','High shelf']];
+function toned(p,title,pars){
+  const found=BANDS.map(([tag,name])=>[name,['Freq','Gain'].map(end=>pars.find(x=>x[3]===tag+' '+end)).filter(Boolean)]).filter(b=>b[1].length);
+  const used=found.flatMap(b=>b[1]),rest=pars.filter(x=>!used.includes(x));
+  // Freq, Depth and EQ Q first, then anything else
+  const rank=x=>{const i=['Freq','Depth','EQ Q(?)','EQ Q'].indexOf(x[3]);return i<0?9:i};
+  const top=rest.filter(x=>!isList(x)).sort((a,b)=>rank(a)-rank(b));
+  const box=el('div',{className:'stomp pitch'},el('h3',{textContent:title||typeOf(p)}),
+    el('div',{className:'knobs'},...top.map(x=>knob(p,x))),...rest.filter(isList).map(x=>control(p,x)),
+    el('div',{className:'voices filters bands'},...found.map(([name,list])=>el('div',{className:'voice'},el('h4',{textContent:name}),
+      el('div',{className:'knobs'},...list.map(x=>knob(p,x)))))),
+    el('footer',{},el('i'),el('b')));
+  let hue=0;for(const ch of title||typeOf(p))hue=(hue*31+ch.charCodeAt(0))%360;
+  box.style.setProperty('--h',hue);
   return box;
 }
 function cabinet(p,pars){
@@ -527,7 +545,7 @@ function drawEditor(){
   if(p.common[1]===45){board.append(multiFilter(p,groups));groups.clear()}
   for(const [g,pars] of groups){
     if(/^(Amp|Distortion)$/.test(g))top.push(amp(p,g,pars));
-    else board.append(p.common[1]===24||p.common[1]===25?pitch(p,pars):stomp(p,g,pars));
+    else board.append(p.common[1]===24||p.common[1]===25?pitch(p,pars):pars.some(x=>x[3]==='LSH Freq')?toned(p,g,pars):stomp(p,g,pars));
   }
   $('edbody').replaceChildren(...top,board);
   if(!(PARAMS.types[p.common[1]]||[]).length)$('edbody').replaceChildren(el('p',{textContent:'No settings available for this effect type.'}));
