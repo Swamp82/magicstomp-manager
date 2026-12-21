@@ -59,6 +59,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .chart text{fill:#a7a2b8;font-size:10px;text-anchor:middle}
 .filters.bands .voice:first-child{grid-column:auto}.bands .knob{width:72px}
 .chart .base{stroke:#ffffff40;stroke-dasharray:3}.chart .dry{stroke:#fff}.chart path{stroke:#ff8a2a}.chart .head{stroke:#fff;opacity:.5}.chart p{color:#a7a2b8;font-size:10px}
+.voices.eq{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.eq .knob{width:52px}.eq .knobs{flex-wrap:nowrap;gap:2px}.eq .dial{width:44px;height:44px}
 .stomp.white{color:#17171a;background:linear-gradient(160deg,#f4f4f2,#c9c9c6);border-color:#fff}.stomp.white .knob output{color:#17171a}
 .stomp.white .tagged{outline-color:#17171a;background:#0002}
 .stomp.red{background:linear-gradient(160deg,#c03a32,#6e1a17);border-color:#e0665e}
@@ -77,7 +78,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v26</small></h1>
+<h1>Magicstomp Manager <small>v27</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -596,6 +597,51 @@ function assignments(p,pars,all){
     return el('div',{className:'slot n'+n},el('strong',{},badge(n),'Pedal knob '+n),select,el('p',{textContent:text}));
   }));
 }
+// drive with EQ: laid out in signal order, with a chart of both equalisers
+function driveUnit(p,title,pars){
+  const find=n=>pars.find(x=>x[3]===n),rename=(x,label)=>[x[0],x[1],x[2],label,x[4]];
+  const value=par=>{if(!par)return 0;const h=options(PARAMS.tables[par[4]]).find(x=>x[0]===get(p,par[0],par[1])),t=h?h[1]:'',v=parseFloat(t)||0;return /kHz$/i.test(t)?v*1000:v};
+  const eqs=[['Pre EQ ',3,'#45e0ff','Before drive'],['EQ ',4,'#ffd93d','After drive']];
+  const bands=(pre,count)=>[...Array(count).keys()].map(i=>['Freq','Gain','Q'].map(k=>find(pre+(i+1)+' '+k)));
+  const chart=el('div',{className:'chart'});
+  const x=f=>40+Math.log(f/20)/Math.log(1000)*540,y=db=>85-Math.max(-24,Math.min(24,db))*3;
+  const draw=()=>{
+    let out='';
+    for(const f of [20,100,1000,10000,20000])out+='<line x1="'+x(f)+'" x2="'+x(f)+'" y1="10" y2="160"/><text x="'+x(f)+'" y="174">'+(f<1000?f:f/1000+'k')+'</text>';
+    for(const db of [24,12,0,-12,-24])out+='<line x1="40" x2="580" y1="'+y(db)+'" y2="'+y(db)+'"/><text x="20" y="'+(y(db)+3)+'">'+db+'</text>';
+    for(const [pre,count,colour] of eqs){
+      let d='';
+      for(let i=0;i<=270;i++){
+        const f=20*Math.pow(1000,i/270);let db=0;
+        for(const [fp,gp,qp] of bands(pre,count)){
+          const f0=value(fp),q=value(qp)||1,a=Math.pow(10,value(gp)/40),r=f/f0;
+          if(f0)db+=20*Math.log10(Math.hypot(1-r*r,r*a/q)/Math.hypot(1-r*r,r/(a*q)));
+        }
+        d+=(i?'L':'M')+x(f).toFixed(1)+' '+y(db).toFixed(1);
+      }
+      out+='<path style="fill:none;stroke:'+colour+';stroke-width:2" d="'+d+'"/>';
+    }
+    chart.innerHTML='<svg viewBox="0 0 590 180" role="img" aria-label="Approximate equaliser curves">'+out+'</svg><p><span style="color:#45e0ff">EQ before drive</span> · <span style="color:#ffd93d">EQ after drive</span> (approximate band shapes in dB over Hz, levels not included)</p>';
+  };
+  redraws.push(draw);draw();
+  const row=list=>el('div',{className:'knobs'},...list.map(x=>knob(p,x)));
+  const section=(heading,...kids)=>el('div',{className:'voice'},el('h4',{textContent:heading}),...kids);
+  const level=find('Pre EQ Level');
+  const eqSection=([pre,count,colour,when],extra)=>{
+    const boxes=bands(pre,count).map((b,i)=>section('Band '+(i+1),row(b.map((par,k)=>par&&rename(par,['Freq','Gain','Q'][k])).filter(Boolean))));
+    const s=section(when+': equaliser',...(extra?[row([rename(extra,'Level')])]:[]),el('div',{className:'voices eq'},...boxes));
+    s.style.borderTop='3px solid '+colour;
+    return s;
+  };
+  const used=new Set([level,...eqs.flatMap(([pre,count])=>bands(pre,count).flat())]);
+  const main=pars.filter(x=>!used.has(x));
+  const box=el('div',{className:'stomp pitch drive'},el('h3',{textContent:title||'Drive'}),chart,
+    eqSection(eqs[0],level),
+    section('Drive',...main.filter(isList).map(x=>control(p,x)),row(main.filter(x=>!isList(x)))),
+    eqSection(eqs[1]),el('footer',{},el('i'),el('b')));
+  box.style.setProperty('--h',22);
+  return box;
+}
 function drawEditor(){
   const p=slots[editing],groups=new Map();
   for(const par of PARAMS.types[p.common[1]]||[]){
@@ -608,7 +654,8 @@ function drawEditor(){
   if(common){groups.delete('Patch Common Parameters');top.push(assignments(p,common,PARAMS.types[p.common[1]]))}
   if(p.common[1]===45){board.append(multiFilter(p,groups));groups.clear()}
   for(const [g,pars] of groups){
-    if(/^(Amp|Distortion)$/.test(g))top.push(amp(p,g,pars));
+    if(pars.some(x=>x[3]==='EQ 1 Freq'))top.push(driveUnit(p,g,pars));
+    else if(/^(Amp|Distortion)$/.test(g))top.push(amp(p,g,pars));
     else board.append(p.common[1]===24||p.common[1]===25?pitch(p,pars):pars.some(x=>x[3]==='LSH Freq')?toned(p,g,pars):stomp(p,g,pars));
   }
   $('edbody').replaceChildren(...top,board);
