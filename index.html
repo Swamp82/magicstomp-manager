@@ -53,6 +53,8 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .switch input{appearance:none;width:40px!important;height:20px;margin:0;padding:0!important;border-radius:10px;background:#111318;border:1px solid #888;position:relative;cursor:pointer}
 .switch input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#ddd;transition:left .12s}
 .switch input:checked::after{left:22px;background:#ff8a2a}
+.chart{background:#0b0c10;border-radius:10px;padding:6px}.chart svg{display:block;width:100%}.chart line{stroke:#ffffff1c}.chart path{fill:none;stroke-width:2}
+.chart text{fill:#a7a2b8;font-size:10px;text-anchor:middle}
 .stomp.white{color:#17171a;background:linear-gradient(160deg,#f4f4f2,#c9c9c6);border-color:#fff}.stomp.white .knob output{color:#17171a}
 .stomp.white .tagged{outline-color:#17171a;background:#0002}
 .stomp.red{background:linear-gradient(160deg,#c03a32,#6e1a17);border-color:#e0665e}
@@ -71,7 +73,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v21</small></h1>
+<h1>Magicstomp Manager <small>v22</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -317,7 +319,9 @@ async function live(o,l){
   }
   sending=false;
 }
+let redraw=null; // chart of the open editor, if any
 function touched(){
+  if(redraw)redraw();
   const n=changed().length;
   $('pending').textContent=n?n+' patch(es) changed, not yet written':'';
   $('write').disabled=$('undo').disabled=!midi||!n;
@@ -405,10 +409,40 @@ function pitch(p,pars){
     el('p',{textContent:'Mode 1 to 10 sets the pitch shift precision.'}),el('footer',{},el('i'),el('b')));
 }
 // one pedal with a section per filter
+// approximate response of one filter (standard second-order shapes)
+function response(type,f0,q,f){
+  const r=f/f0,den=Math.hypot(1-r*r,r/q);
+  return (type.startsWith('Low')?1:type.startsWith('High')?r*r:r/q)/den;
+}
+const CURVES=['#ffd93d','#45e0ff','#ff77c8'];
+function filterChart(p,groups){
+  const box=el('div',{className:'chart'});
+  const x=f=>40+Math.log(f/20)/Math.log(1000)*540,y=db=>10+(18-Math.max(-42,Math.min(18,db)))*2.5;
+  redraw=()=>{
+    let out='';
+    for(const f of [20,100,1000,10000,20000])out+='<line x1="'+x(f)+'" x2="'+x(f)+'" y1="10" y2="160"/><text x="'+x(f)+'" y="174">'+(f<1000?f:f/1000+'k')+'</text>';
+    for(const db of [12,0,-12,-24,-36])out+='<line x1="40" x2="580" y1="'+y(db)+'" y2="'+y(db)+'"/><text x="20" y="'+(y(db)+3)+'">'+db+'</text>';
+    let n=0;
+    for(const [g,pars] of groups){
+      if(!/^Filter/.test(g))continue;
+      const val=name=>{const par=pars.find(a=>a[3].startsWith(name));if(!par)return '';
+        const hit=options(PARAMS.tables[par[4]]).find(a=>a[0]===get(p,par[0],par[1]));return hit?hit[1]:''};
+      const type=val('Type'),f0=parseFloat(val('Freq')),level=+val('Level'),q=0.7+(+val('Resonance'))*0.4,colour=CURVES[n++%3];
+      if(!type||!f0||!level)continue;
+      let d='';
+      for(let i=0;i<=270;i++){const f=20*Math.pow(1000,i/270);d+=(i?'L':'M')+x(f).toFixed(1)+' '+y(20*Math.log10(response(type,f0,q,f)*level/100)).toFixed(1)}
+      out+='<path stroke="'+colour+'" d="'+d+'"/>';
+    }
+    box.innerHTML='<svg viewBox="0 0 590 180" role="img" aria-label="Approximate frequency response of the three filters">'+out+'</svg>'
+      +'<p><span style="color:'+CURVES[0]+'">Filter 1</span> · <span style="color:'+CURVES[1]+'">Filter 2</span> · <span style="color:'+CURVES[2]+'">Filter 3</span> — approximate shape in dB over Hz, not measured</p>';
+  };
+  redraw();
+  return box;
+}
 function multiFilter(p,groups){
   const sections=[...groups].map(([g,pars])=>el('div',{className:'voice'},el('h4',{textContent:g||'Settings'}),
     el('div',{className:'knobs'},...pars.filter(x=>!isList(x)).map(x=>knob(p,x))),...pars.filter(isList).map(x=>control(p,x))));
-  const box=el('div',{className:'stomp pitch'},el('h3',{textContent:typeOf(p)}),el('div',{className:'voices filters'},...sections),el('footer',{},el('i'),el('b')));
+  const box=el('div',{className:'stomp pitch'},el('h3',{textContent:typeOf(p)}),filterChart(p,groups),el('div',{className:'voices filters'},...sections),el('footer',{},el('i'),el('b')));
   box.style.setProperty('--h',275);
   return box;
 }
@@ -488,7 +522,7 @@ function drawEditor(){
   }
   $('edtitle').textContent=(editing+1)+' '+nameOf(p)+' ('+typeOf(p)+')';
   const top=[],board=el('div',{className:'board'}),common=groups.get('Patch Common Parameters');
-  tags=new Map();
+  tags=new Map();redraw=null;
   if(common){groups.delete('Patch Common Parameters');top.push(assignments(p,common,PARAMS.types[p.common[1]]))}
   if(p.common[1]===45){board.append(multiFilter(p,groups));groups.clear()}
   for(const [g,pars] of groups){
