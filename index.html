@@ -85,11 +85,14 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .amp{position:relative;margin:50px 0 14px;padding:18px;border:2px solid #000;border-radius:18px;box-shadow:0 14px 30px #000a,inset 0 0 0 2px #ffffff18;
  background:linear-gradient(135deg,#c9cbd1 0 14px,#6b6d74 22px,#0000 23px) top left/34px 34px no-repeat,linear-gradient(225deg,#c9cbd1 0 14px,#6b6d74 22px,#0000 23px) top right/34px 34px no-repeat,
  linear-gradient(45deg,#c9cbd1 0 14px,#6b6d74 22px,#0000 23px) bottom left/34px 34px no-repeat,linear-gradient(315deg,#c9cbd1 0 14px,#6b6d74 22px,#0000 23px) bottom right/34px 34px no-repeat,
- radial-gradient(#ffffff14 1px,#0000 1.5px) 0 0/5px 5px,radial-gradient(#0008 1px,#0000 1.5px) 2px 3px/5px 5px,#232327}
-.amp .panel,.amp .grille{outline:2px solid #d9cfb4;outline-offset:2px}.amp .grille{margin-top:12px}
+ radial-gradient(#ffffff14 1px,#0000 1.5px) 0 0/5px 5px,radial-gradient(#0008 1px,#0000 1.5px) 2px 3px/5px 5px,var(--cover,#232327)}
+.amp .panel,.amp .grille{outline:2px solid var(--pipe,#d9cfb4);outline-offset:2px}.amp .grille{margin-top:12px}
 .amp::before{content:'';position:absolute;left:50%;top:-34px;width:230px;height:24px;transform:translateX(-50%);border:11px solid #2d2d32;border-bottom:0;border-radius:44px 44px 0 0;box-shadow:inset 0 2px 0 #ffffff30,0 -1px 0 #ffffff30}
 .amp::after{content:'';position:absolute;left:50%;top:-13px;width:282px;height:12px;transform:translateX(-50%);
  background:linear-gradient(#d6d8de,#6b6d74) left/46px 100% no-repeat,linear-gradient(#d6d8de,#6b6d74) right/46px 100% no-repeat;border-radius:4px}
+.amp .panel{background:linear-gradient(#ffffff22,#0003),var(--panel,#26272c)}
+.amp .grille{background-color:var(--cloth,#111114)}
+.amp.light .panel,.amp.light .panel .knob output{color:#141416}.amp.light .panel select{color:#f2f2f6}.amp.light .panel button.dot:not(.on){border-color:#000a}.amp.light .tagged{outline-color:#141416;background:#0002}
 @media(max-width:600px){.stomp.flat h3{width:100%;text-align:center}}
 .grille{flex-direction:column;gap:12px;height:auto;min-height:150px;padding:14px}
 .cones{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
@@ -98,7 +101,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v34</small></h1>
+<h1>Magicstomp Manager <small>v35</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -416,10 +419,22 @@ function knob(p,[o,l,,label,ti]){
   dial.onwheel=e=>{e.preventDefault();input.value=+input.value+(e.deltaY<0?1:-1);input.oninput()};
   return mark(el('div',{className:'knob'},el('div',{textContent:label.replace('Freqency','Frequency').replace('(?)','')}),dial,out),o);
 }
+// colours per amp type, loosely after the amps each one is said to imitate (Heavy 1/2 and others: our own choice)
+// cover, panel, panel text is dark?, speaker cloth, piping
+const LOOKS={
+  'Lead 1':['#1c1c1e','#c9a54e',1,'#1d1a16','#e8dcb8'],'Lead 2':['#161618','#8d9097',1,'#101012','#c7cad1'],
+  'Drive 1':['#b08d57','#5a4630',0,'#4a2f22','#efe3c2'],'Drive 2':['#c4a46a','#8a8d93',1,'#5e2420','#f3e9cc'],
+  'Crunch 1':['#1e1b1a','#8c2f2a',0,'#3b2a1c','#e6dcc0'],'Crunch 2':['#14352f','#1b1c20',0,'#4b4436','#d8c48a'],
+  'Clean 1':['#1b1b1d','#c6c9ce',1,'#46525e','#e3e6ea'],'Clean 2':['#151517','#141416',0,'#6d6f75','#d9d9de'],
+  'Heavy 1':['#111112','#2a1214',0,'#0c0c0e','#c22f2a'],'Heavy 2':['#111112','#101820',0,'#0c0c0e','#2f7fc2']};
 function amp(p,title,pars){
-  return el('div',{className:'amp'},
+  const typePar=pars.find(x=>x[3]==='Amp Type');
+  const look=typePar&&LOOKS[(options(PARAMS.tables[typePar[4]]).find(x=>x[0]===get(p,typePar[0],typePar[1]))||[])[1]];
+  const box=el('div',{className:look&&look[2]?'amp light':'amp'},
     el('div',{className:'panel'},el('div',{className:'selects'},...pars.filter(isList).map(x=>control(p,x))),...pars.filter(x=>!isList(x)).map(x=>knob(p,x))),
     cabinet(p,pars));
+  if(look)['cover','panel',null,'cloth','pipe'].forEach((n,k)=>{if(n)box.style.setProperty('--'+n,look[k])});
+  return box;
 }
 // speakers and colour follow the chosen speaker simulation and amp type
 function isList(par){
@@ -561,11 +576,8 @@ function cabinet(p,pars){
   const chosen=name=>{const par=pars.find(x=>x[3]===name);if(!par)return '';
     const hit=options(PARAMS.tables[par[4]]).find(x=>x[0]===get(p,par[0],par[1]));return hit?hit[1]:''};
   const spk=chosen('Speaker Simulator'),size=spk.match(/(\d)\s*x\s*\d+/i),count=size?+size[1]:spk&&spk!=='Off'?1:0;
-  const family=chosen('Amp Type').split(' ')[0];
-  let hue=0;for(const ch of family)hue=(hue*31+ch.charCodeAt(0))%360;
   const cab=el('div',{className:'grille'},el('div',{className:count===4?'cones quad':'cones'},...Array.from({length:count},()=>el('b'))),
-    el('span',{textContent:[family||'MAGICSTOMP',spk==='Off'?'no speaker':spk].filter(Boolean).join(' · ')}));
-  if(family)cab.style.borderColor='hsl('+hue+' 55% 45%)';
+    el('span',{textContent:[chosen('Amp Type')||'MAGICSTOMP',spk==='Off'?'no speaker':spk].filter(Boolean).join(' · ')}));
   return cab;
 }
 // which setting each of the pedal's three knobs turns
