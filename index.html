@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Magicstomp Backup</title>
+<style>
+:root{color-scheme:dark}body{margin:0 auto;max-width:760px;padding:24px 16px;background:#14131a;color:#ece9f4;font:15px/1.5 system-ui,sans-serif}
+h1{margin:0;color:#b9a2ff}p{color:#a7a2b8}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+button,select,.file{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #423d55;background:#22202c;color:inherit;cursor:pointer}
+button.main{background:#6d4bd8;border-color:#6d4bd8}button:disabled{opacity:.4;cursor:default}
+progress{width:100%;accent-color:#8f6bff}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid #2b2937}
+td:first-child{color:#a7a2b8;width:3em}
+</style></head><body>
+<h1>Magicstomp Backup</h1>
+<p>Reads the 99 user patches and saves them to a file. It does not write anything to the pedal's memory.</p>
+<div class="bar">
+<button id="connect" class="main">1. Connect</button>
+<select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
+</div>
+<div class="bar">
+<button id="read" disabled>2. Read patches</button>
+<button id="save" disabled>3. Save backup (.syx)</button>
+<label class="file">Open a backup<input id="open" type="file" accept=".syx" hidden></label>
+</div>
+<progress id="prog" max="99" value="0"></progress>
+<p id="status" role="status">Plug in the pedal, then press Connect. Use Chrome or Edge.</p>
+<table><thead><tr><th>#</th><th>Name</th><th>Effect type</th></tr></thead><tbody id="list"></tbody></table>
+<p>GPL-3.0. Message format taken from <a style="color:#b9a2ff" href="https://github.com/dulnikovsky/magicstompfrenzy">MagicstompFrenzy</a> by Robert Vetter. Not a Yamaha product.</p>
+<script>
+const TYPES=["Acoustic Multi", "Eight Band Parallel Delay", "Eight Band Series Delay", "Four Band 2 Tap Mod Delay", "Two Band 4 Tap Mod Delay", "Eight Multi Tap Mod Delay", "Two Band Long 4 Short Mod Delay", "Short Medium Long Mod Delay", "Amp Simulator", "Reverb", "Early Ref", "Gate Reverb", "Reverse Gate", "Mono Delay", "Stereo Delay", "Mod Delay", "Delay LCR", "Echo", "Chorus", "Flange", "Symphonic", "Phaser", "Auto Pan", "Tremolo", "HQ Pitch", "Dual Pitch", "Rotary", "Ring Mod", "Mod Filter", "Digital Distortion", "Dyna Filter", "Dyna Flange", "Dyna Phaser", "Reverb Chorus Parallel", "Reverb Chorus Serial", "Reverb Flange Parallel", "Reverb Flange Serial", "Reverb Symphonic Parallel", "Reverb Symphonic Serial", "Reverb Pan", "Delay Early Ref Parallel", "Delay Early Ref Serial", "Delay Reverb Parallel", "Delay Reverb Serial", "Distortion Delay", "Multi Filter", "M Band Dyna", "Distortion", "Vintage Flange", "Mono Vintage Phaser", "Stereo Vintage Phaser", "Three Band Parametric EQ", "Spring Reverb", "Tape Echo", "Compressor", "Amp Multi Chorus", "Amp Multi Flange", "Amp Multi Tremolo", "Amp Multi Phaser", "Distortion Multi Chorus", "Distortion Multi Flange", "Distortion Multi Tremolo", "Distortion Multi Phaser", "Bass Preamp"];
+const HEAD=[0xF0,0x43,0x7D,0x30,0x55,0x42,0x39,0x39];
+const $=id=>document.getElementById(id);
+let midi,patches=[],raw=[],cur=null,timer,reading=false,complete=false;
+const say=t=>$('status').textContent=t;
+
+function valid(m){
+  if(m.length<13||HEAD.some((b,i)=>m[i]!==b)||m[m.length-1]!==0xF7)return false;
+  let s=0;for(let i=8;i<m.length-2;i++)s+=m[i];
+  return ((-s)&0x7F)===m[m.length-2];
+}
+// Returns the patch number when a patch is finished, otherwise null.
+function parse(m){
+  if(m[8]===0&&m[9]===0&&m[10]===0x30){
+    if(m[11]===0x01)cur={n:m[12],common:null,effect:null,msgs:[m]};
+    else if(m[11]===0x11&&cur&&cur.n===m[12]&&cur.common&&cur.effect){
+      cur.msgs.push(m);const p=cur;cur=null;patches[p.n]=p;return p.n;
+    }
+  }else if(cur&&m[8]===0&&m[10]===0x20&&m.length===m[9]+15){
+    if(m[11]===0&&m[9]===0x20)cur.common=m.slice(13,-2);
+    else if(m[11]===1&&m[9]===0x7F)cur.effect=m.slice(13,-2);
+    else return null;
+    cur.msgs.push(m);
+  }
+  return null;
+}
+function render(){
+  $('list').replaceChildren(...patches.filter(Boolean).map(p=>{
+    const tr=document.createElement('tr');
+    const name=String.fromCharCode(...p.common.slice(16,28)).replace(/\0/g,' ').trim();
+    for(const t of [p.n+1,name,TYPES[p.common[0]]||'Unknown ('+p.common[0]+')']){
+      const td=document.createElement('td');td.textContent=t;tr.append(td);
+    }
+    return tr;
+  }));
+}
+function finish(msg){clearTimeout(timer);reading=false;$('read').disabled=!midi;$('open').disabled=false;$('save').disabled=!complete;say(msg)}
+function request(n){
+  clearTimeout(timer);
+  timer=setTimeout(()=>finish('No complete answer for patch '+(n+1)+'. Check both ports, then press a button on the pedal and try again.'),3000);
+  try{midi.outputs.get($('out').value).send([0xF0,0x43,0x7D,0x50,0x55,0x42,0x30,0x01,n,0xF7])}
+  catch(e){finish('Could not send: '+e.message)}
+}
+function onMessage(e){
+  const m=Array.from(e.data);
+  if(!reading||!valid(m))return;
+  const n=parse(m);
+  if(n===null)return;
+  $('prog').value=n+1;render();
+  if(n<98)request(n+1);
+  else{complete=patches.filter(Boolean).length===99;finish(complete?'All 99 patches read. Save your backup now.':'Some patches are missing. Please read again.')}
+}
+function fill(sel,ports){
+  const list=[...ports.values()];
+  sel.replaceChildren(...list.map(p=>new Option(p.name,p.id)));
+  const hit=list.find(p=>/magicstomp|ub99/i.test(p.name));
+  if(hit)sel.value=hit.id;
+  return list.length;
+}
+$('connect').onclick=async()=>{
+  if(!navigator.requestMIDIAccess)return say('This browser has no Web MIDI. Use Chrome or Edge.');
+  try{midi=await navigator.requestMIDIAccess({sysex:true})}
+  catch(e){return say('MIDI access was not allowed: '+e.message)}
+  const scan=()=>{
+    const ok=fill($('in'),midi.inputs)&&fill($('out'),midi.outputs);
+    $('read').disabled=!ok||reading;
+    say(ok?'Connected. Check that both lists show the Magicstomp.':'No MIDI ports found. Check the driver and the USB cable.');
+  };
+  midi.onstatechange=()=>{if(!reading)scan()};scan();
+};
+$('read').onclick=async()=>{
+  const input=midi.inputs.get($('in').value);
+  try{await input.open()}catch(e){return say('Could not open the port. Close other MIDI programs.')}
+  midi.inputs.forEach(p=>p.onmidimessage=null);input.onmidimessage=onMessage;
+  patches=[];cur=null;complete=false;reading=true;render();$('prog').value=0;
+  $('read').disabled=$('save').disabled=$('open').disabled=true;
+  say('Reading...');request(0);
+};
+$('save').onclick=()=>{
+  const bytes=new Uint8Array(patches.flatMap(p=>p.msgs.flat()));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([bytes]));
+  a.download='magicstomp-backup-'+new Date().toISOString().slice(0,10)+'.syx';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('open').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const b=new Uint8Array(await f.arrayBuffer());
+  patches=[];cur=null;complete=false;$('save').disabled=true;
+  let start=-1;
+  b.forEach((v,i)=>{if(v===0xF0)start=i;else if(v===0xF7&&start>=0){const m=Array.from(b.slice(start,i+1));if(valid(m))parse(m);start=-1}});
+  render();const c=patches.filter(Boolean).length;$('prog').value=c;e.target.value='';
+  say(c+' patches found in '+f.name+'.');
+};
+</script></body></html>
