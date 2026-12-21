@@ -12,9 +12,12 @@ progress{width:100%;accent-color:#8f6bff}
 table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid #2b2937}
 td input{width:12em;padding:2px 6px;background:transparent;border-color:transparent}td input:hover,td input:focus{border-color:#423d55}
 tr.changed{background:#2d2645}
+#editor{border:1px solid #423d55;border-radius:12px;padding:4px 16px 12px;margin:12px 0}#editor[hidden]{display:none}
+fieldset{border:1px solid #2b2937;border-radius:8px;margin:10px 0}legend{color:#b9a2ff}
+.param{display:grid;grid-template-columns:11em 1fr 7em;gap:10px;align-items:center}.param input,.param select{width:100%;padding:2px 6px}input[type=range]{accent-color:#8f6bff;border:0;background:none}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v8</small></h1>
+<h1>Magicstomp Manager <small>v9</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -30,9 +33,11 @@ tr.changed{background:#2d2645}
 <div class="bar" id="stuck" hidden><button id="retry">Try this patch again</button><button id="skip">Skip it and continue</button></div>
 <progress id="prog" max="99" value="0"></progress>
 <p id="status" role="status">Plug in the pedal, then press Connect. Use Chrome or Edge.</p>
+<section id="editor" hidden><div class="bar"><strong id="edtitle"></strong><button id="edsend">Send to pedal again</button><button id="edrevert">Revert this patch</button><button id="edclose">Close</button></div><div id="edbody"></div><p><small>You hear changes straight away if connected. They are stored only when you press Write changes to pedal.</small></p></section>
 <div class="bar"><input id="search" type="search" placeholder="Search name"><select id="type"><option value="">All effect types</option></select></div>
 <table><thead><tr><th>#</th><th>Name</th><th>Effect type</th><th class="act">Actions</th></tr></thead><tbody id="list"></tbody></table>
 <p><small>Renaming and moving only change this list until you press Write. GPL-3.0. Message format taken from <a href="https://github.com/dulnikovsky/magicstompfrenzy">MagicstompFrenzy</a> by Robert Vetter. Not a Yamaha product.</small></p>
+<script src="params.js"></script>
 <script>
 const TYPES=["Acoustic Multi", "Eight Band Parallel Delay", "Eight Band Series Delay", "Four Band 2 Tap Mod Delay", "Two Band 4 Tap Mod Delay", "Eight Multi Tap Mod Delay", "Two Band Long 4 Short Mod Delay", "Short Medium Long Mod Delay", "Amp Simulator", "Reverb", "Early Ref", "Gate Reverb", "Reverse Gate", "Mono Delay", "Stereo Delay", "Mod Delay", "Delay LCR", "Echo", "Chorus", "Flange", "Symphonic", "Phaser", "Auto Pan", "Tremolo", "HQ Pitch", "Dual Pitch", "Rotary", "Ring Mod", "Mod Filter", "Digital Distortion", "Dyna Filter", "Dyna Flange", "Dyna Phaser", "Reverb Chorus Parallel", "Reverb Chorus Serial", "Reverb Flange Parallel", "Reverb Flange Serial", "Reverb Symphonic Parallel", "Reverb Symphonic Serial", "Reverb Pan", "Delay Early Ref Parallel", "Delay Early Ref Serial", "Delay Reverb Parallel", "Delay Reverb Serial", "Distortion Delay", "Multi Filter", "M Band Dyna", "Distortion", "Vintage Flange", "Mono Vintage Phaser", "Stereo Vintage Phaser", "Three Band Parametric EQ", "Spring Reverb", "Tape Echo", "Compressor", "Amp Multi Chorus", "Amp Multi Flange", "Amp Multi Tremolo", "Amp Multi Phaser", "Distortion Multi Chorus", "Distortion Multi Flange", "Distortion Multi Tremolo", "Distortion Multi Phaser", "Bass Preamp"];
 const HEAD=[0xF0,0x43,0x7D,0x30,0x55,0x42,0x39,0x39];
@@ -170,21 +175,21 @@ function buttons(){
 function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
 function move(a,b){
   if(b<0||b>=COUNT||!slots[a]||!slots[b]||slots[a].odd||slots[b].odd)return;
-  [slots[a],slots[b]]=[slots[b],slots[a]];render();
+  [slots[a],slots[b]]=[slots[b],slots[a]];closeEditor();render();
 }
 function copyTo(n){
   const to=parseInt(prompt('Copy "'+nameOf(slots[n])+'" over which slot (1-99)?'),10)-1;
-  if(to>=0&&to<COUNT){if(slots[to]&&slots[to].odd)return say('Slot '+(to+1)+' has damaged data and is left alone.');slots[to]=copy(slots[n]);render()}
+  if(to>=0&&to<COUNT){if(slots[to]&&slots[to].odd)return say('Slot '+(to+1)+' has damaged data and is left alone.');slots[to]=copy(slots[n]);closeEditor();render()}
 }
 function row(p,n){
   const name=el('input',{value:nameOf(p),maxLength:12,disabled:busy||p.odd,onchange:e=>{setName(p,e.target.value);render()}});
   const btn=(text,title,fn,off)=>el('button',{textContent:text,title,onclick:fn,disabled:busy||off});
   const act=el('td',{className:'act'},
-    btn('▲','Swap with the slot above',()=>move(n,n-1),!slots[n-1]||p.odd||slots[n-1].odd),btn('▼','Swap with the slot below',()=>move(n,n+1),!slots[n+1]||p.odd||slots[n+1].odd),
+    btn('Edit','Change the effect settings',()=>openEditor(n),p.odd),btn('▲','Swap with the slot above',()=>move(n,n-1),!slots[n-1]||p.odd||slots[n-1].odd),btn('▼','Swap with the slot below',()=>move(n,n+1),!slots[n+1]||p.odd||slots[n+1].odd),
     btn('Copy to…','Copy over another slot',()=>copyTo(n),p.odd),
     btn('Try on pedal','Load into temporary memory without storing',()=>job(async()=>{await sendPatch(p,n,0x03);say('Sent "'+nameOf(p)+'" to the pedal\'s temporary memory. Nothing was stored.')}),!midi||p.odd));
   const f=file&&file[n];
-  if(f&&!same(f,p))act.append(btn('Use file: '+nameOf(f),'Replace with the version in the backup file',()=>{slots[n]=copy(f);render()},f.odd||p.odd));
+  if(f&&!same(f,p))act.append(btn('Use file: '+nameOf(f),'Replace with the version in the backup file',()=>{slots[n]=copy(f);closeEditor();render()},f.odd||p.odd));
   return el('tr',{className:pedal[n]&&!same(p,pedal[n])?'changed':''},el('td',{textContent:n+1}),el('td',{},name),el('td',{textContent:typeOf(p)+(p.odd?' (check: wrong size)':'')}),act);
 }
 function render(){
@@ -198,8 +203,81 @@ function render(){
     $('fileinfo').textContent='Backup file: '+file.filter(Boolean).length+' patches, '+diff+' differ from the list.';
   }
   $('filebar').hidden=!file;
+  if(editing!==null&&(!slots[editing]||slots[editing].odd))closeEditor();
   buttons();
 }
+
+// ---- editor ----
+let editing=null,queue=new Map(),sending=false;
+const get=(p,o,l)=>{let v=0;for(let i=o;i<o+l;i++)v=v*128+(i<32?p.common[i]:p.effect[i-32]);return v};
+function set(p,o,l,v){
+  for(let i=o+l-1;i>=o;i--){if(i<32)p.common[i]=v%128;else p.effect[i-32]=v%128;v=Math.floor(v/128)}
+}
+function options(t){
+  if(t.k)return t.k.map((v,i)=>[v,t.t[i]]);
+  const [a,b,d,pre,suf]=t.f,out=[];
+  for(let v=t.r[0];v<=t.r[1];v++)out.push([v,t.x[v]??pre+((a+b*v)||0).toFixed(d)+suf]);
+  return out;
+}
+// live change: only the newest value per setting is sent
+async function live(o,l){
+  if(!midi||!output())return;
+  queue.set(o,l);
+  if(sending)return;
+  sending=true;
+  while(queue.size&&editing!==null){
+    const [off,len]=queue.entries().next().value;queue.delete(off);
+    const p=slots[editing],data=[];
+    for(let i=off;i<off+len;i++)data.push(i<32?p.common[i]:p.effect[i-32]);
+    try{output().send([0xF0,0x43,0x7D,0x40,0x55,0x42,0x20,off<32?0:1,off<32?off:off-32,...data,0xF7])}
+    catch(e){say('Could not send: '+e.message)}
+    await sleep(30);
+  }
+  sending=false;
+}
+function control(p,[o,l,,label,ti]){
+  const all=options(PARAMS.tables[ti]).filter(x=>x[1]!==''),cur=get(p,o,l);
+  let at=all.findIndex(x=>x[0]===cur);
+  const out=el('output',{textContent:at<0?'(value '+cur+')':all[at][1]});
+  const pick=i=>{
+    set(p,o,l,all[i][0]);out.textContent=all[i][1];live(o,l);
+    $('pending').textContent=changed().length?changed().length+' patch(es) changed, not yet written':'';
+    $('write').disabled=$('undo').disabled=!midi||!changed().length;
+  };
+  let input;
+  if(all.length<=40){
+    input=el('select',{onchange:e=>pick(+e.target.value)},...all.map((x,i)=>el('option',{value:i,textContent:x[1]})));
+    input.value=at;
+  }else input=el('input',{type:'range',min:0,max:all.length-1,value:Math.max(at,0),oninput:e=>pick(+e.target.value),onchange:render});
+  input.setAttribute('aria-label',label);
+  return el('label',{className:'param'},el('span',{textContent:label}),input,out);
+}
+function drawEditor(){
+  const p=slots[editing],groups=new Map();
+  for(const par of PARAMS.types[p.common[1]]||[]){
+    if(!groups.has(par[2]))groups.set(par[2],[]);
+    groups.get(par[2]).push(control(p,par));
+  }
+  $('edtitle').textContent=(editing+1)+' '+nameOf(p)+' ('+typeOf(p)+')';
+  $('edbody').replaceChildren(...[...groups].map(([g,rows])=>el('fieldset',{},el('legend',{textContent:g||'Settings'}),...rows)));
+  if(!groups.size)$('edbody').replaceChildren(el('p',{textContent:'No settings available for this effect type.'}));
+}
+async function audition(){
+  const n=editing;
+  if(midi&&output())await job(async()=>{await sendPatch(slots[n],n,0x03);say('Patch '+(n+1)+' loaded into temporary memory for editing.')});
+}
+async function openEditor(n){
+  if(typeof PARAMS==='undefined')return say('params.js did not load. Reload the page.');
+  editing=n;queue.clear();drawEditor();$('editor').hidden=false;$('editor').scrollIntoView();
+  await audition();
+}
+function closeEditor(){editing=null;queue.clear();$('editor').hidden=true}
+$('edclose').onclick=closeEditor;
+$('edsend').onclick=audition;
+$('edrevert').onclick=async()=>{
+  if(!pedal[editing])return say('Read the pedal first; there is nothing to revert to.');
+  slots[editing]=copy(pedal[editing]);drawEditor();render();await audition();
+};
 
 // ---- controls ----
 function fill(sel,ports){
@@ -222,14 +300,14 @@ $('connect').onclick=async()=>{
 };
 $('read').onclick=()=>{
   if(changed().length&&!confirm('Reading again discards your unwritten changes. Continue?'))return;
-  slots=[];pedal=[];backedUp=false;$('prog').value=0;
+  closeEditor();slots=[];pedal=[];backedUp=false;$('prog').value=0;
   return job(()=>readFrom(0));
 };
 $('retry').onclick=()=>job(()=>readFrom(failed));
 $('skip').onclick=()=>job(()=>readFrom(failed+1));
 $('save').onclick=()=>download(changed().length?slots:pedal.some(Boolean)?pedal:slots,changed().length?'edited':'');
 $('write').onclick=writeChanges;
-$('undo').onclick=()=>{slots=pedal.map(copy);render()};
+$('undo').onclick=()=>{closeEditor();slots=pedal.map(copy);render()};
 $('open').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   const found=parseFile(new Uint8Array(await f.arrayBuffer()));e.target.value='';
@@ -238,7 +316,7 @@ $('open').onchange=async e=>{
   else{slots=found;say('Showing '+f.name+'. Read the pedal first if you want to restore from it.')}
   render();
 };
-$('useall').onclick=()=>{file.forEach((f,n)=>{if(f&&!f.odd&&slots[n]&&!slots[n].odd&&!same(f,slots[n]))slots[n]=copy(f)});render()};
+$('useall').onclick=()=>{closeEditor();file.forEach((f,n)=>{if(f&&!f.odd&&slots[n]&&!slots[n].odd&&!same(f,slots[n]))slots[n]=copy(f)});render()};
 $('closefile').onclick=()=>{file=null;render()};
 $('csv').onclick=()=>save('\ufeffNumber,Name,Effect type\r\n'+slots.flatMap((p,n)=>p?[(n+1)+',"'+nameOf(p).replace(/"/g,'""').replace(/^[=+@-]/,"'$&")+'","'+typeOf(p)+'"']:[]).join('\r\n'),'magicstomp-patches.csv');
 $('print').onclick=()=>window.print();
