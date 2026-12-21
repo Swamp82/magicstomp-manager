@@ -122,7 +122,7 @@ body:has(#work.split){max-width:1560px}
 tr.tools{display:none}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v41</small></h1>
+<h1>Magicstomp Manager <small>v42</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <button id="demo">Demo mode (no pedal)</button>
@@ -495,6 +495,7 @@ function isList(par){
 const LFO={'Sine':t=>Math.sin(2*Math.PI*t),'Triangle':t=>2*Math.abs(2*((t+.75)%1)-1)-1,'Square':t=>t%1<.5?1:-1};
 function picture(p,title,pars){
   const name=title.toLowerCase();
+  if(/delay|reverb|echo/.test(name))return []; // no picture on delays and reverbs
   const text=re=>{const par=pars.find(x=>re.test(x[3]));if(!par)return null;
     const hit=options(PARAMS.tables[par[4]]).find(x=>x[0]===get(p,par[0],par[1]));return hit?hit[1]:null};
   const num=re=>{const t=text(re);return t===null?null:t==='Off'?-99:parseFloat(t)};
