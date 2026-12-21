@@ -46,7 +46,9 @@ function parse(m){
     else if(m[11]===0x11&&cur&&cur.n===m[12]&&cur.common&&cur.effect){
       cur.msgs.push(m);const p=cur;cur=null;patches[p.n]=p;return p.n;
     }
-  }else if(cur&&m[8]===0&&m[10]===0x20&&m.length===m[9]+15){
+  }else if(cur&&m[8]===0&&m[10]===0x20){
+    const size=m[11]===0?47:142;
+    if(m.length!==size)cur.odd=(cur.odd||'')+' '+(m.length-size)+' byte';
     if(m[11]===0&&m[9]===0x20)cur.common=m.slice(13,-2);
     else if(m[11]===1&&m[9]===0x7F)cur.effect=m.slice(13,-2);
     else return null;
@@ -58,7 +60,7 @@ function render(){
   $('list').replaceChildren(...patches.filter(Boolean).map(p=>{
     const tr=document.createElement('tr');
     const name=String.fromCharCode(...p.common.slice(16,28)).replace(/\0/g,' ').trim();
-    for(const t of [p.n+1,name,TYPES[p.common[1]]||'Unknown ('+p.common[1]+')']){
+    for(const t of [p.n+1,name+(p.odd?' (check: wrong size,'+p.odd+')':''),TYPES[p.common[1]]||'Unknown ('+p.common[1]+')']){
       const td=document.createElement('td');td.textContent=t;tr.append(td);
     }
     return tr;
@@ -78,6 +80,7 @@ function request(n){
 function onMessage(e){
   const m=Array.from(e.data);
   if(!reading)return;
+  if(m.length===1)return; // keep-alive bytes
   got.push(m.length+(valid(m)?'':' (rejected)'));
   if(!valid(m))return;
   const n=parse(m);
@@ -88,7 +91,9 @@ function onMessage(e){
 }
 function done(){
   const miss=[];for(let i=0;i<99;i++)if(!patches[i])miss.push(i+1);
-  complete=!miss.length;finish(complete?'All 99 patches read. Save your backup now.':'Finished. Missing patches: '+miss.join(', ')+'. You can save the rest.');
+  complete=!miss.length;
+  const odd=patches.filter(p=>p&&p.odd).map(p=>p.n+1);
+  finish((complete?'All 99 patches read. Save your backup now.':'Finished. Missing patches: '+miss.join(', ')+'. You can save the rest.')+(odd.length?' Check these, their data had the wrong size: '+odd.join(', ')+'.':''));
 }
 function resume(n){
   $('stuck').hidden=true;reading=true;$('read').disabled=$('save').disabled=$('open').disabled=true;
