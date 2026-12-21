@@ -72,11 +72,8 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .stomp.rack{width:100%;box-sizing:border-box;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 20px;padding:10px 34px;border-radius:4px;position:relative}
 .rack::before,.rack::after{content:'';position:absolute;top:0;bottom:0;width:22px;background:radial-gradient(circle,#3a3b40 0 3px,#8d8e92 4px 5px,#0000 6px) center 6px/22px 16px no-repeat,radial-gradient(circle,#3a3b40 0 3px,#8d8e92 4px 5px,#0000 6px) center calc(100% - 6px)/22px 16px no-repeat,#0000000f}
 .rack::before{left:0;border-right:1px solid #0003}.rack::after{right:0;border-left:1px solid #0003}
-.stomp.rack h3{width:6em;text-align:left}.stomp.rack .knobs{flex:1}.stomp.rack footer{margin:0}.rack footer b{display:none}
+.stomp.rack h3{width:6em;text-align:left}.stomp.rack .knobs{flex:1}
 @media(max-width:600px){.stomp.rack h3{width:100%;text-align:center}}
-.stomp footer{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:8px}
-.stomp footer i{width:9px;height:9px;border-radius:50%;background:#ff4a3d;box-shadow:0 0 8px 2px #ff4a3d}
-.stomp footer b{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#eee,#8a8c93 55%,#55565d);border:5px solid #2a2b30}
 .grille{flex-direction:column;gap:12px;height:auto;min-height:150px;padding:14px}
 .cones{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
 .cones b{width:96px;height:96px;border-radius:50%;opacity:.75;background:radial-gradient(circle,#55565e 0 12%,#17181c 14% 34%,#2b2c33 36%,#121317 62%,#4a4b53 64% 68%,#0c0c0e 70%)}
@@ -84,7 +81,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v30</small></h1>
+<h1>Magicstomp Manager <small>v31</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -463,8 +460,7 @@ function stomp(p,title,pars){
   let hue=0;for(const ch of title)hue=(hue*31+ch.charCodeAt(0))%360;
   const knobs=pars.filter(x=>!isList(x));
   const box=el('div',{className:pars.length>6?'stomp wide':'stomp'},el('h3',{textContent:title||'Effect'}),...picture(p,title,pars),
-    el('div',{className:'knobs'},...knobs.map(x=>knob(p,x))),...pars.filter(isList).map(x=>control(p,x)),
-    el('footer',{},el('i'),el('b')));
+    el('div',{className:'knobs'},...knobs.map(x=>knob(p,x))),...pars.filter(isList).map(x=>control(p,x)));
   box.style.setProperty('--h',hue);
   const colour=[['noise gate','white'],['compressor','red'],['chorus','blue'],['delay','green'],['reverb','gray']].find(c=>title.toLowerCase().includes(c[0]));
   if(colour)box.className+=' '+colour[1];
@@ -478,7 +474,7 @@ function pitch(p,pars){
       el('div',{className:'voices'},part('Voice 1',pars.filter(x=>!shared.includes(x[0])&&!voice2.includes(x[0]))),part('Voice 2',pars.filter(x=>voice2.includes(x[0]))))]
     :[el('div',{className:'knobs'},...pars.map(x=>knob(p,x)))];
   return el('div',{className:'stomp red pitch'},el('h3',{textContent:typeOf(p)}),...body,
-    el('p',{textContent:'Mode 1 to 10 sets the pitch shift precision.'}),el('footer',{},el('i'),el('b')));
+    el('p',{textContent:'Mode 1 to 10 sets the pitch shift precision.'}));
 }
 // one pedal with a section per filter
 // approximate response of one filter (standard second-order shapes) as [real, imaginary], so filters can be added
@@ -518,7 +514,7 @@ function filterChart(p,groups){
 function multiFilter(p,groups){
   const sections=[...groups].map(([g,pars])=>el('div',{className:'voice'},el('h4',{textContent:g||'Settings'}),
     el('div',{className:'knobs'},...pars.filter(x=>!isList(x)).map(x=>knob(p,x))),...pars.filter(isList).map(x=>control(p,x))));
-  const box=el('div',{className:'stomp pitch'},el('h3',{textContent:typeOf(p)}),filterChart(p,groups),el('div',{className:'voices filters'},...sections),el('footer',{},el('i'),el('b')));
+  const box=el('div',{className:'stomp pitch'},el('h3',{textContent:typeOf(p)}),filterChart(p,groups),el('div',{className:'voices filters'},...sections));
   box.style.setProperty('--h',275);
   return box;
 }
@@ -534,8 +530,7 @@ function toned(p,title,pars){
   const box=el('div',{className:'stomp pitch'},el('h3',{textContent:title||typeOf(p)}),...picture(p,title||typeOf(p),pars),
     el('div',{className:'knobs'},...top.map(x=>knob(p,x)),...rest.filter(isWave).map(x=>control(p,x))),...rest.filter(x=>isList(x)&&!isWave(x)).map(x=>control(p,x)),
     el('div',{className:'voices filters bands'},...found.map(([name,list])=>el('div',{className:'voice'},el('h4',{textContent:name}),
-      el('div',{className:'knobs'},...list.map(x=>knob(p,x)))))),
-    el('footer',{},el('i'),el('b')));
+      el('div',{className:'knobs'},...list.map(x=>knob(p,x)))))));
   let hue=0;for(const ch of title||typeOf(p))hue=(hue*31+ch.charCodeAt(0))%360;
   box.style.setProperty('--h',hue);
   return box;
@@ -655,7 +650,7 @@ function driveUnit(p,title,pars){
   const box=el('div',{className:'stomp pitch drive'},el('h3',{textContent:title||'Drive'}),chart,
     eqSection(eqs[0],level),
     fold('Drive',...main.filter(isList).map(x=>control(p,x)),row(main.filter(x=>!isList(x)))),
-    eqSection(eqs[1]),el('footer',{},el('i'),el('b')));
+    eqSection(eqs[1]));
   box.style.setProperty('--h',22);
   return box;
 }
