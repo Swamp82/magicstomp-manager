@@ -65,6 +65,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .stomp.red{background:linear-gradient(160deg,#c03a32,#6e1a17);border-color:#e0665e}
 .stomp.blue{background:linear-gradient(160deg,#2f66c4,#16336b);border-color:#6794e6}
 .stomp.green{background:linear-gradient(160deg,#2f8f4a,#14482a);border-color:#5cc078}
+.stomp.purple{background:linear-gradient(160deg,#7b3fb8,#3d1a63);border-color:#ac74e6}
 .stomp.gray{background:linear-gradient(160deg,#7b7d84,#41434a);border-color:#a4a6ad}.stomp h3{margin:0;text-align:center;font-size:13px;text-transform:uppercase;letter-spacing:2px}
 .stomp .knobs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px}.stomp .knob output{color:#fff}
 .stomp .param{display:block;font-size:12px}.stomp .param output{display:none}
@@ -122,7 +123,7 @@ body:has(#work.split){max-width:1560px}
 tr.tools{display:none}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v42</small></h1>
+<h1>Magicstomp Manager <small>v43</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <button id="demo">Demo mode (no pedal)</button>
@@ -495,7 +496,7 @@ function isList(par){
 const LFO={'Sine':t=>Math.sin(2*Math.PI*t),'Triangle':t=>2*Math.abs(2*((t+.75)%1)-1)-1,'Square':t=>t%1<.5?1:-1};
 function picture(p,title,pars){
   const name=title.toLowerCase();
-  if(/delay|reverb|echo/.test(name))return []; // no picture on delays and reverbs
+  if(/delay|reverb|echo|flang|chorus/.test(name))return []; // no picture on delays, reverbs, flangers and choruses
   const text=re=>{const par=pars.find(x=>re.test(x[3]));if(!par)return null;
     const hit=options(PARAMS.tables[par[4]]).find(x=>x[0]===get(p,par[0],par[1]));return hit?hit[1]:null};
   const num=re=>{const t=text(re);return t===null?null:t==='Off'?-99:parseFloat(t)};
@@ -552,7 +553,7 @@ function stomp(p,title,pars){
   const box=unit('stomp flat',title||'Effect',picture(p,title,pars),
     el('div',{className:'knobs'},...knobs.map(x=>knob(p,x))),...pars.filter(isList).map(x=>control(p,x)));
   box.style.setProperty('--h',hue);
-  const colour=[['noise gate','white'],['compressor','red'],['chorus','blue'],['delay','green'],['reverb','gray']].find(c=>title.toLowerCase().includes(c[0]));
+  const colour=[['noise gate','white'],['compressor','red'],['chorus','blue'],['delay','green'],['reverb','gray'],['flang','purple']].find(c=>title.toLowerCase().includes(c[0]));
   if(colour)box.className+=' '+colour[1];
   return box;
 }
@@ -622,6 +623,8 @@ function toned(p,title,pars){
       el('div',{className:'knobs'},...list.map(x=>knob(p,x)))))));
   let hue=0;for(const ch of title||typeOf(p))hue=(hue*31+ch.charCodeAt(0))%360;
   box.style.setProperty('--h',hue);
+  const shade=/flang/i.test(title||typeOf(p))?'purple':/chorus/i.test(title||typeOf(p))?'blue':'';
+  if(shade)box.className+=' '+shade;
   return box;
 }
 // the cabinet's size, colour and cloth follow the chosen speaker simulation: cover, cloth, piping, weave
