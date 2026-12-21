@@ -69,6 +69,11 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .stomp.gray{background:linear-gradient(160deg,#7b7d84,#41434a);border-color:#a4a6ad}.stomp h3{margin:0;text-align:center;font-size:13px;text-transform:uppercase;letter-spacing:2px}
 .stomp .knobs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px}.stomp .knob output{color:#fff}
 .stomp .param{display:block;font-size:12px}.stomp .param output{display:none}
+.stomp.rack{width:100%;box-sizing:border-box;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 20px;padding:10px 34px;border-radius:4px;position:relative}
+.rack::before,.rack::after{content:'';position:absolute;top:0;bottom:0;width:22px;background:radial-gradient(circle,#3a3b40 0 3px,#8d8e92 4px 5px,#0000 6px) center 6px/22px 16px no-repeat,radial-gradient(circle,#3a3b40 0 3px,#8d8e92 4px 5px,#0000 6px) center calc(100% - 6px)/22px 16px no-repeat,#0000000f}
+.rack::before{left:0;border-right:1px solid #0003}.rack::after{right:0;border-left:1px solid #0003}
+.stomp.rack h3{width:6em;text-align:left}.stomp.rack .knobs{flex:1}.stomp.rack footer{margin:0}.rack footer b{display:none}
+@media(max-width:600px){.stomp.rack h3{width:100%;text-align:center}}
 .stomp footer{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:8px}
 .stomp footer i{width:9px;height:9px;border-radius:50%;background:#ff4a3d;box-shadow:0 0 8px 2px #ff4a3d}
 .stomp footer b{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#eee,#8a8c93 55%,#55565d);border:5px solid #2a2b30}
@@ -79,7 +84,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v29</small></h1>
+<h1>Magicstomp Manager <small>v30</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -463,6 +468,7 @@ function stomp(p,title,pars){
   box.style.setProperty('--h',hue);
   const colour=[['noise gate','white'],['compressor','red'],['chorus','blue'],['delay','green'],['reverb','gray']].find(c=>title.toLowerCase().includes(c[0]));
   if(colour)box.className+=' '+colour[1];
+  if(/noise gate/i.test(title))box.className='stomp white rack'; // drawn as a 19-inch rack unit
   return box;
 }
 function pitch(p,pars){
