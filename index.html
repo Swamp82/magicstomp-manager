@@ -77,7 +77,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v25</small></h1>
+<h1>Magicstomp Manager <small>v26</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -480,14 +480,14 @@ function response(type,f0,q,f){
 }
 const CURVES=['#ffd93d','#45e0ff','#ff77c8'];
 function filterChart(p,groups){
-  const box=el('div',{className:'chart'});
+  const box=el('div',{className:'chart'}),sections=[...groups];
   const x=f=>40+Math.log(f/20)/Math.log(1000)*540,y=db=>10+(18-Math.max(-42,Math.min(18,db)))*2.5;
   const draw=()=>{
     let out='';
     for(const f of [20,100,1000,10000,20000])out+='<line x1="'+x(f)+'" x2="'+x(f)+'" y1="10" y2="160"/><text x="'+x(f)+'" y="174">'+(f<1000?f:f/1000+'k')+'</text>';
     for(const db of [12,0,-12,-24,-36])out+='<line x1="40" x2="580" y1="'+y(db)+'" y2="'+y(db)+'"/><text x="20" y="'+(y(db)+3)+'">'+db+'</text>';
     let n=0;
-    for(const [g,pars] of groups){
+    for(const [g,pars] of sections){
       if(!/^Filter/.test(g))continue;
       const val=name=>{const par=pars.find(a=>a[3].startsWith(name));if(!par)return '';
         const hit=options(PARAMS.tables[par[4]]).find(a=>a[0]===get(p,par[0],par[1]));return hit?hit[1]:''};
