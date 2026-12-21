@@ -1,152 +1,246 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Magicstomp Backup</title>
+<title>Magicstomp Manager</title>
 <style>
-:root{color-scheme:dark}body{margin:0 auto;max-width:760px;padding:24px 16px;background:#14131a;color:#ece9f4;font:15px/1.5 system-ui,sans-serif}
-h1{margin:0;color:#b9a2ff}p{color:#a7a2b8}
-.bar[hidden]{display:none}.bar{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
-button,select,.file{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #423d55;background:#22202c;color:inherit;cursor:pointer}
-button.main{background:#6d4bd8;border-color:#6d4bd8}button:disabled{opacity:.4;cursor:default}
+:root{color-scheme:dark}body{margin:0 auto;max-width:920px;padding:24px 16px;background:#14131a;color:#ece9f4;font:15px/1.5 system-ui,sans-serif}
+h1{margin:0;color:#b9a2ff}small{font-size:13px;color:#a7a2b8}a{color:#b9a2ff}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}.bar[hidden]{display:none}
+button,select,input,.file{font:inherit;padding:7px 12px;border-radius:8px;border:1px solid #423d55;background:#22202c;color:inherit}
+button,select,.file{cursor:pointer}button.main{background:#6d4bd8;border-color:#6d4bd8}button.warn{background:#8a3b2f;border-color:#8a3b2f}
+button:disabled{opacity:.4;cursor:default}td button{padding:2px 8px;font-size:13px}
 progress{width:100%;accent-color:#8f6bff}
-table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid #2b2937}
-td:first-child{color:#a7a2b8;width:3em}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid #2b2937}
+td input{width:12em;padding:2px 6px;background:transparent;border-color:transparent}td input:hover,td input:focus{border-color:#423d55}
+tr.changed{background:#2d2645}
+@media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Backup <small>v7</small></h1>
-<p>Reads the 99 user patches and saves them to a file. It does not write anything to the pedal's memory.</p>
+<h1>Magicstomp Manager <small>v8</small></h1>
 <div class="bar">
-<button id="connect" class="main">1. Connect</button>
+<button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
+<button id="read" disabled>Read patches</button>
 </div>
 <div class="bar">
-<button id="read" disabled>2. Read patches</button>
-<button id="save" disabled>3. Save backup (.syx)</button>
+<button id="save" disabled>Save backup (.syx)</button>
 <label class="file">Open a backup<input id="open" type="file" accept=".syx" hidden></label>
+<button id="csv" disabled>Export CSV</button><button id="print">Print list</button>
 </div>
+<div class="bar" id="filebar" hidden><span id="fileinfo"></span><button id="useall">Put all differing file patches in the list</button><button id="closefile">Close file</button></div>
+<div class="bar"><button id="write" class="warn" disabled>Write changes to pedal</button><button id="undo" disabled>Discard changes</button><span id="pending"></span></div>
 <div class="bar" id="stuck" hidden><button id="retry">Try this patch again</button><button id="skip">Skip it and continue</button></div>
 <progress id="prog" max="99" value="0"></progress>
 <p id="status" role="status">Plug in the pedal, then press Connect. Use Chrome or Edge.</p>
-<table><thead><tr><th>#</th><th>Name</th><th>Effect type</th></tr></thead><tbody id="list"></tbody></table>
-<p>GPL-3.0. Message format taken from <a style="color:#b9a2ff" href="https://github.com/dulnikovsky/magicstompfrenzy">MagicstompFrenzy</a> by Robert Vetter. Not a Yamaha product.</p>
+<div class="bar"><input id="search" type="search" placeholder="Search name"><select id="type"><option value="">All effect types</option></select></div>
+<table><thead><tr><th>#</th><th>Name</th><th>Effect type</th><th class="act">Actions</th></tr></thead><tbody id="list"></tbody></table>
+<p><small>Renaming and moving only change this list until you press Write. GPL-3.0. Message format taken from <a href="https://github.com/dulnikovsky/magicstompfrenzy">MagicstompFrenzy</a> by Robert Vetter. Not a Yamaha product.</small></p>
 <script>
 const TYPES=["Acoustic Multi", "Eight Band Parallel Delay", "Eight Band Series Delay", "Four Band 2 Tap Mod Delay", "Two Band 4 Tap Mod Delay", "Eight Multi Tap Mod Delay", "Two Band Long 4 Short Mod Delay", "Short Medium Long Mod Delay", "Amp Simulator", "Reverb", "Early Ref", "Gate Reverb", "Reverse Gate", "Mono Delay", "Stereo Delay", "Mod Delay", "Delay LCR", "Echo", "Chorus", "Flange", "Symphonic", "Phaser", "Auto Pan", "Tremolo", "HQ Pitch", "Dual Pitch", "Rotary", "Ring Mod", "Mod Filter", "Digital Distortion", "Dyna Filter", "Dyna Flange", "Dyna Phaser", "Reverb Chorus Parallel", "Reverb Chorus Serial", "Reverb Flange Parallel", "Reverb Flange Serial", "Reverb Symphonic Parallel", "Reverb Symphonic Serial", "Reverb Pan", "Delay Early Ref Parallel", "Delay Early Ref Serial", "Delay Reverb Parallel", "Delay Reverb Serial", "Distortion Delay", "Multi Filter", "M Band Dyna", "Distortion", "Vintage Flange", "Mono Vintage Phaser", "Stereo Vintage Phaser", "Three Band Parametric EQ", "Spring Reverb", "Tape Echo", "Compressor", "Amp Multi Chorus", "Amp Multi Flange", "Amp Multi Tremolo", "Amp Multi Phaser", "Distortion Multi Chorus", "Distortion Multi Flange", "Distortion Multi Tremolo", "Distortion Multi Phaser", "Bass Preamp"];
 const HEAD=[0xF0,0x43,0x7D,0x30,0x55,0x42,0x39,0x39];
+const COUNT=99;
 const $=id=>document.getElementById(id);
-let midi,patches=[],raw=[],cur=null,timer,reading=false,complete=false,got=[],failed=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let midi,slots=[],pedal=[],file=null,busy=false,waiting=null,got=[],backedUp=false,failed=0;
 const say=t=>$('status').textContent=t;
 
-function valid(m){
-  if(m.length<13||HEAD.some((b,i)=>m[i]!==b)||m[m.length-1]!==0xF7)return false;
-  let s=0;for(let i=8;i<m.length-2;i++)s+=m[i];
-  return ((-s)&0x7F)===m[m.length-2];
+// ---- messages ----
+const sum=d=>(-d.reduce((a,b)=>a+b,0))&0x7F;
+const bulk=d=>[...HEAD,...d,sum(d),0xF7];
+const valid=m=>m.length>=13&&HEAD.every((b,i)=>m[i]===b)&&m[m.length-1]===0xF7&&sum(m.slice(8,-2))===m[m.length-2];
+// area 0x01 = stored patch n, 0x03 = temporary (edit) memory
+function messages(p,n,area=0x01){
+  return [bulk([0,0,0x30,area,n]),bulk([0,0x20,0x20,0,0,...p.common]),bulk([0,0x7F,0x20,1,0,...p.effect]),bulk([0,0,0x30,area+0x10,n])];
 }
-// Returns the patch number when a patch is finished, otherwise null.
-function parse(m){
-  if(m[8]===0&&m[9]===0&&m[10]===0x30){
-    if(m[11]===0x01)cur={n:m[12],common:null,effect:null,msgs:[m]};
-    else if(m[11]===0x11&&cur&&cur.n===m[12]&&cur.common&&cur.effect){
-      cur.msgs.push(m);const p=cur;cur=null;patches[p.n]=p;return p.n;
+function collector(done){
+  let cur=null;
+  return m=>{
+    if(m[8]===0&&m[9]===0&&m[10]===0x30){
+      if(m[11]===0x01)cur={n:m[12]};
+      else if(m[11]===0x11&&cur&&cur.n===m[12]&&cur.common&&cur.effect){const p=cur;cur=null;done(p)}
+    }else if(cur&&m[8]===0&&m[10]===0x20){
+      const block=m.slice(13,-2),want=m[11]===0?32:127;
+      if(block.length!==want)cur.odd=true;
+      if(m[11]===0)cur.common=block;else if(m[11]===1)cur.effect=block;
     }
-  }else if(cur&&m[8]===0&&m[10]===0x20){
-    const size=m[11]===0?47:142;
-    if(m.length!==size)cur.odd=(cur.odd||'')+' '+(m.length-size)+' byte';
-    if(m[11]===0&&m[9]===0x20)cur.common=m.slice(13,-2);
-    else if(m[11]===1&&m[9]===0x7F)cur.effect=m.slice(13,-2);
-    else return null;
-    cur.msgs.push(m);
-  }
-  return null;
+  };
 }
-function render(){
-  $('list').replaceChildren(...patches.filter(Boolean).map(p=>{
-    const tr=document.createElement('tr');
-    const name=String.fromCharCode(...p.common.slice(16,28)).replace(/\0/g,' ').trim();
-    for(const t of [p.n+1,name+(p.odd?' (check: wrong size,'+p.odd+')':''),TYPES[p.common[1]]||'Unknown ('+p.common[1]+')']){
-      const td=document.createElement('td');td.textContent=t;tr.append(td);
-    }
-    return tr;
-  }));
+const same=(a,b)=>!!a&&!!b&&a.common.join()===b.common.join()&&a.effect.join()===b.effect.join();
+const copy=p=>p&&{common:[...p.common],effect:[...p.effect],odd:p.odd};
+const nameOf=p=>String.fromCharCode(...p.common.slice(16,28)).replace(/\0/g,' ').trimEnd();
+const typeOf=p=>TYPES[p.common[1]]||'Unknown ('+p.common[1]+')';
+function setName(p,s){
+  const t=s.replace(/[^\x20-\x7E]/g,'').slice(0,12).padEnd(12,' ');
+  for(let i=0;i<12;i++)p.common[16+i]=t.charCodeAt(i);
 }
-function finish(msg){clearTimeout(timer);reading=false;$('read').disabled=!midi;$('open').disabled=false;$('save').disabled=!patches.some(Boolean);say(msg)}
-function request(n){
-  clearTimeout(timer);
-  cur=null;got=[];
-  timer=setTimeout(()=>{
-    failed=n;$('stuck').hidden=false;
-    finish('No complete answer for patch '+(n+1)+' Message sizes received: '+(got.join(', ')||'none')+'. Press a button on the pedal, then choose below.');
-  },3000);
-  try{midi.outputs.get($('out').value).send([0xF0,0x43,0x7D,0x50,0x55,0x42,0x30,0x01,n,0xF7])}
-  catch(e){finish('Could not send: '+e.message)}
-}
+
+// ---- talking to the pedal ----
+const output=()=>midi.outputs.get($('out').value);
 function onMessage(e){
   const m=Array.from(e.data);
-  if(!reading)return;
-  if(m.length===1)return; // keep-alive bytes
+  if(!waiting||m.length===1)return; // 1 byte = keep-alive
   got.push(m.length+(valid(m)?'':' (rejected)'));
-  if(!valid(m))return;
-  const n=parse(m);
-  if(n===null)return;
-  $('prog').value=n+1;render();
-  if(n<98){clearTimeout(timer);say('Reading patch '+(n+2)+' of 99...');timer=setTimeout(()=>request(n+1),100)}
-  else done()
+  if(valid(m))waiting(m);
 }
-function done(){
-  const miss=[];for(let i=0;i<99;i++)if(!patches[i])miss.push(i+1);
-  complete=!miss.length;
-  const odd=patches.filter(p=>p&&p.odd).map(p=>p.n+1);
-  finish((complete?'All 99 patches read. Save your backup now.':'Finished. Missing patches: '+miss.join(', ')+'. You can save the rest.')+(odd.length?' Check these, their data had the wrong size: '+odd.join(', ')+'.':''));
+async function listen(){
+  const input=midi.inputs.get($('in').value);
+  await input.open();
+  midi.inputs.forEach(p=>p.onmidimessage=null);input.onmidimessage=onMessage;
 }
-function resume(n){
-  $('stuck').hidden=true;reading=true;$('read').disabled=$('save').disabled=$('open').disabled=true;
-  if(n>98)return done();
-  say('Reading patch '+(n+1)+' of 99...');request(n);
+function fetchPatch(n){
+  return new Promise((resolve,reject)=>{
+    got=[];
+    const end=p=>{clearTimeout(t);waiting=null;resolve(p)};
+    const t=setTimeout(()=>end(null),3000);
+    waiting=collector(p=>{if(p.n===n)end(p)});
+    try{output().send([0xF0,0x43,0x7D,0x50,0x55,0x42,0x30,0x01,n,0xF7])}
+    catch(e){clearTimeout(t);waiting=null;reject(e)}
+  });
 }
-$('retry').onclick=()=>resume(failed);
-$('skip').onclick=()=>resume(failed+1);
+async function sendPatch(p,n,area){
+  for(const m of messages(p,n,area)){output().send(m);await sleep(70)}
+}
+async function job(fn){
+  if(busy)return;
+  busy=true;buttons();
+  try{await listen();await fn()}
+  catch(e){say('MIDI problem: '+e.message+'. Close other MIDI programs and try again.')}
+  busy=false;render();
+}
+async function readFrom(start){
+  $('stuck').hidden=true;
+  for(let n=start;n<COUNT;n++){
+    say('Reading patch '+(n+1)+' of 99...');
+    const p=await fetchPatch(n);
+    if(!p){
+      failed=n;$('stuck').hidden=false;
+      return say('No complete answer for patch '+(n+1)+'. Message sizes received: '+(got.join(', ')||'none')+'. Press a button on the pedal, then choose below.');
+    }
+    pedal[n]=p;slots[n]=copy(p);$('prog').value=n+1;render();
+    await sleep(100);
+  }
+  const list=a=>a.map(n=>n+1).join(', ');
+  const all=[...Array(COUNT).keys()],miss=all.filter(n=>!pedal[n]),odd=all.filter(n=>pedal[n]&&pedal[n].odd);
+  say((miss.length?'Finished. Missing patches: '+list(miss)+'.':'All 99 patches read. Save your backup now.')+(odd.length?' Check these, their data had the wrong size (they will not be written back): '+list(odd)+'.':''));
+}
+const changed=()=>[...Array(COUNT).keys()].filter(n=>pedal[n]&&slots[n]&&!same(slots[n],pedal[n]));
+async function writeChanges(){
+  const todo=changed().filter(n=>!slots[n].odd);
+  if(!todo.length)return say('Nothing to write.');
+  if(!confirm('Overwrite '+todo.length+' patch(es) in the pedal: '+todo.map(n=>(n+1)+' '+nameOf(slots[n])).join(', ')+'?'+(backedUp?'':'\n\nA backup of the pedal as it is now will be downloaded first.')))return;
+  if(!backedUp)download(pedal,'before-write');
+  await job(async()=>{
+    for(const [i,n] of todo.entries()){
+      say('Writing patch '+(n+1)+' ('+(i+1)+' of '+todo.length+')...');
+      await sendPatch(slots[n],n,0x01);await sleep(300);
+      const back=await fetchPatch(n);
+      if(!back||!same(back,slots[n]))return say('Patch '+(n+1)+' did not read back as written. Stopped. Press a button on the pedal and read the patches again. Your backup file has the old version.');
+      pedal[n]=back;
+    }
+    say(todo.length+' patch(es) written and checked.');
+  });
+}
+
+// ---- files ----
+function save(data,name){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function download(src,label){
+  const whole=src.filter(Boolean).length===COUNT;
+  const bytes=src.flatMap((p,n)=>p?messages(p,n).flat():[]);
+  save(new Uint8Array(bytes),'magicstomp-'+(label||(whole?'backup':'partial'))+'-'+new Date().toISOString().slice(0,19).replace(/:/g,'-')+'.syx');
+  if(src===pedal)backedUp=true;
+}
+function parseFile(b){
+  const out=[];let start=-1;
+  const take=collector(p=>{if(p.n<COUNT)out[p.n]=p});
+  b.forEach((v,i)=>{if(v===0xF0)start=i;else if(v===0xF7&&start>=0){const m=Array.from(b.slice(start,i+1));if(valid(m))take(m);start=-1}});
+  return out;
+}
+
+// ---- screen ----
+function buttons(){
+  const any=slots.some(Boolean),n=changed().length;
+  $('read').disabled=!midi||busy||!$('in').value||!$('out').value;
+  $('save').disabled=$('csv').disabled=busy||!any;
+  $('write').disabled=busy||!midi||!n;$('undo').disabled=busy||!n;
+  $('open').disabled=$('useall').disabled=busy;
+  $('pending').textContent=n?n+' patch(es) changed, not yet written':'';
+}
+function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+function move(a,b){
+  if(b<0||b>=COUNT||!slots[a]||!slots[b]||slots[a].odd||slots[b].odd)return;
+  [slots[a],slots[b]]=[slots[b],slots[a]];render();
+}
+function copyTo(n){
+  const to=parseInt(prompt('Copy "'+nameOf(slots[n])+'" over which slot (1-99)?'),10)-1;
+  if(to>=0&&to<COUNT){if(slots[to]&&slots[to].odd)return say('Slot '+(to+1)+' has damaged data and is left alone.');slots[to]=copy(slots[n]);render()}
+}
+function row(p,n){
+  const name=el('input',{value:nameOf(p),maxLength:12,disabled:busy||p.odd,onchange:e=>{setName(p,e.target.value);render()}});
+  const btn=(text,title,fn,off)=>el('button',{textContent:text,title,onclick:fn,disabled:busy||off});
+  const act=el('td',{className:'act'},
+    btn('▲','Swap with the slot above',()=>move(n,n-1),!slots[n-1]||p.odd||slots[n-1].odd),btn('▼','Swap with the slot below',()=>move(n,n+1),!slots[n+1]||p.odd||slots[n+1].odd),
+    btn('Copy to…','Copy over another slot',()=>copyTo(n),p.odd),
+    btn('Try on pedal','Load into temporary memory without storing',()=>job(async()=>{await sendPatch(p,n,0x03);say('Sent "'+nameOf(p)+'" to the pedal\'s temporary memory. Nothing was stored.')}),!midi||p.odd));
+  const f=file&&file[n];
+  if(f&&!same(f,p))act.append(btn('Use file: '+nameOf(f),'Replace with the version in the backup file',()=>{slots[n]=copy(f);render()},f.odd||p.odd));
+  return el('tr',{className:pedal[n]&&!same(p,pedal[n])?'changed':''},el('td',{textContent:n+1}),el('td',{},name),el('td',{textContent:typeOf(p)+(p.odd?' (check: wrong size)':'')}),act);
+}
+function render(){
+  const q=$('search').value.toLowerCase(),t=$('type').value;
+  $('list').replaceChildren(...slots.flatMap((p,n)=>p&&nameOf(p).toLowerCase().includes(q)&&(!t||typeOf(p)===t)?[row(p,n)]:[]));
+  const kinds=[...new Set(slots.filter(Boolean).map(typeOf))].sort();
+  $('type').replaceChildren(el('option',{value:'',textContent:'All effect types'}),...kinds.map(k=>el('option',{value:k,textContent:k})));
+  $('type').value=kinds.includes(t)?t:'';
+  if(file){
+    const diff=file.filter((f,n)=>f&&slots[n]&&!same(f,slots[n])).length;
+    $('fileinfo').textContent='Backup file: '+file.filter(Boolean).length+' patches, '+diff+' differ from the list.';
+  }
+  $('filebar').hidden=!file;
+  buttons();
+}
+
+// ---- controls ----
 function fill(sel,ports){
   const list=[...ports.values()],old=sel.value,key=JSON.stringify(list.map(p=>[p.id,p.name]));
-  if(sel.key===key)return list.length;
+  if(sel.key===key)return;
   const oldName=sel.oldName;sel.key=key;
   sel.replaceChildren(...list.map(p=>new Option(p.name,p.id)));
-  const hit=list.find(p=>/magicstomp|ub9/i.test(p.name));
-  const keep=list.find(p=>p.id===old)||list.find(p=>oldName&&p.name===oldName);
-  if(keep||hit)sel.value=(keep||hit).id;
-  const chosen=list.find(p=>p.id===sel.value);if(chosen)sel.oldName=chosen.name;
-  sel.onchange=()=>{const c=list.find(p=>p.id===sel.value);if(c)sel.oldName=c.name};
-  return list.length;
+  const keep=list.find(p=>p.id===old)||list.find(p=>oldName&&p.name===oldName)||list.find(p=>/magicstomp|ub9/i.test(p.name));
+  if(keep)sel.value=keep.id;
+  const note=()=>{const c=list.find(p=>p.id===sel.value);if(c)sel.oldName=c.name};
+  note();sel.onchange=note;
 }
 $('connect').onclick=async()=>{
   if(!navigator.requestMIDIAccess)return say('This browser has no Web MIDI. Use Chrome or Edge.');
   try{midi=await navigator.requestMIDIAccess({sysex:true})}
   catch(e){return say('MIDI access was not allowed: '+e.message)}
-  const scan=()=>{
-    const ok=fill($('in'),midi.inputs)&&fill($('out'),midi.outputs);
-    $('read').disabled=!ok||reading;
-    say(ok?'Connected. Check that both lists show the Magicstomp.':'No MIDI ports found. Check the driver and the USB cable.');
-  };
-  midi.onstatechange=()=>{if(!reading)scan()};scan();
+  const scan=()=>{fill($('in'),midi.inputs);fill($('out'),midi.outputs);render()};
+  midi.onstatechange=scan;scan();
+  say(midi.inputs.size&&midi.outputs.size?'Connected. Check that both lists show the pedal.':'No MIDI ports found. Check the driver and the USB cable.');
 };
-$('read').onclick=async()=>{
-  const input=midi.inputs.get($('in').value);
-  try{await input.open()}catch(e){return say('Could not open the port. Close other MIDI programs.')}
-  midi.inputs.forEach(p=>p.onmidimessage=null);input.onmidimessage=onMessage;
-  $('stuck').hidden=true;patches=[];cur=null;complete=false;reading=true;render();$('prog').value=0;
-  $('read').disabled=$('save').disabled=$('open').disabled=true;
-  say('Reading...');request(0);
+$('read').onclick=()=>{
+  if(changed().length&&!confirm('Reading again discards your unwritten changes. Continue?'))return;
+  slots=[];pedal=[];backedUp=false;$('prog').value=0;
+  return job(()=>readFrom(0));
 };
-$('save').onclick=()=>{
-  const bytes=new Uint8Array(patches.flatMap(p=>p.msgs.flat()));
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([bytes]));
-  a.download='magicstomp-'+(complete?'backup-':'partial-')+new Date().toISOString().slice(0,10)+'.syx';
-  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-};
+$('retry').onclick=()=>job(()=>readFrom(failed));
+$('skip').onclick=()=>job(()=>readFrom(failed+1));
+$('save').onclick=()=>download(changed().length?slots:pedal.some(Boolean)?pedal:slots,changed().length?'edited':'');
+$('write').onclick=writeChanges;
+$('undo').onclick=()=>{slots=pedal.map(copy);render()};
 $('open').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  const b=new Uint8Array(await f.arrayBuffer());
-  $('stuck').hidden=true;patches=[];cur=null;complete=false;$('save').disabled=true;
-  let start=-1;
-  b.forEach((v,i)=>{if(v===0xF0)start=i;else if(v===0xF7&&start>=0){const m=Array.from(b.slice(start,i+1));if(valid(m))parse(m);start=-1}});
-  render();const c=patches.filter(Boolean).length;$('prog').value=c;e.target.value='';
-  say(c+' patches found in '+f.name+'.');
+  const found=parseFile(new Uint8Array(await f.arrayBuffer()));e.target.value='';
+  if(!found.some(Boolean))return say('No patches found in '+f.name+'.');
+  if(pedal.some(Boolean)){file=found;say('Comparing with '+f.name+'. Rows that differ have a "Use file" button.')}
+  else{slots=found;say('Showing '+f.name+'. Read the pedal first if you want to restore from it.')}
+  render();
 };
+$('useall').onclick=()=>{file.forEach((f,n)=>{if(f&&!f.odd&&slots[n]&&!slots[n].odd&&!same(f,slots[n]))slots[n]=copy(f)});render()};
+$('closefile').onclick=()=>{file=null;render()};
+$('csv').onclick=()=>save('\ufeffNumber,Name,Effect type\r\n'+slots.flatMap((p,n)=>p?[(n+1)+',"'+nameOf(p).replace(/"/g,'""').replace(/^[=+@-]/,"'$&")+'","'+typeOf(p)+'"']:[]).join('\r\n'),'magicstomp-patches.csv');
+$('print').onclick=()=>window.print();
+$('search').oninput=$('type').onchange=render;
 </script></body></html>
