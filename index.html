@@ -30,7 +30,7 @@ td:first-child{color:#a7a2b8;width:3em}
 const TYPES=["Acoustic Multi", "Eight Band Parallel Delay", "Eight Band Series Delay", "Four Band 2 Tap Mod Delay", "Two Band 4 Tap Mod Delay", "Eight Multi Tap Mod Delay", "Two Band Long 4 Short Mod Delay", "Short Medium Long Mod Delay", "Amp Simulator", "Reverb", "Early Ref", "Gate Reverb", "Reverse Gate", "Mono Delay", "Stereo Delay", "Mod Delay", "Delay LCR", "Echo", "Chorus", "Flange", "Symphonic", "Phaser", "Auto Pan", "Tremolo", "HQ Pitch", "Dual Pitch", "Rotary", "Ring Mod", "Mod Filter", "Digital Distortion", "Dyna Filter", "Dyna Flange", "Dyna Phaser", "Reverb Chorus Parallel", "Reverb Chorus Serial", "Reverb Flange Parallel", "Reverb Flange Serial", "Reverb Symphonic Parallel", "Reverb Symphonic Serial", "Reverb Pan", "Delay Early Ref Parallel", "Delay Early Ref Serial", "Delay Reverb Parallel", "Delay Reverb Serial", "Distortion Delay", "Multi Filter", "M Band Dyna", "Distortion", "Vintage Flange", "Mono Vintage Phaser", "Stereo Vintage Phaser", "Three Band Parametric EQ", "Spring Reverb", "Tape Echo", "Compressor", "Amp Multi Chorus", "Amp Multi Flange", "Amp Multi Tremolo", "Amp Multi Phaser", "Distortion Multi Chorus", "Distortion Multi Flange", "Distortion Multi Tremolo", "Distortion Multi Phaser", "Bass Preamp"];
 const HEAD=[0xF0,0x43,0x7D,0x30,0x55,0x42,0x39,0x39];
 const $=id=>document.getElementById(id);
-let midi,patches=[],raw=[],cur=null,timer,reading=false,complete=false;
+let midi,patches=[],raw=[],cur=null,timer,reading=false,complete=false,got=[];
 const say=t=>$('status').textContent=t;
 
 function valid(m){
@@ -57,26 +57,32 @@ function render(){
   $('list').replaceChildren(...patches.filter(Boolean).map(p=>{
     const tr=document.createElement('tr');
     const name=String.fromCharCode(...p.common.slice(16,28)).replace(/\0/g,' ').trim();
-    for(const t of [p.n+1,name,TYPES[p.common[0]]||'Unknown ('+p.common[0]+')']){
+    for(const t of [p.n+1,name,TYPES[p.common[1]]||'Unknown ('+p.common[1]+')']){
       const td=document.createElement('td');td.textContent=t;tr.append(td);
     }
     return tr;
   }));
 }
 function finish(msg){clearTimeout(timer);reading=false;$('read').disabled=!midi;$('open').disabled=false;$('save').disabled=!complete;say(msg)}
-function request(n){
+function request(n,tries=1){
   clearTimeout(timer);
-  timer=setTimeout(()=>finish('No complete answer for patch '+(n+1)+'. Check both ports, then press a button on the pedal and try again.'),3000);
+  cur=null;got=[];
+  timer=setTimeout(()=>{
+    if(tries<4){say('Patch '+(n+1)+': no complete answer, trying again...');return request(n,tries+1)}
+    finish('No complete answer for patch '+(n+1)+' after 4 tries. Message sizes received: '+(got.join(', ')||'none')+'.');
+  },2000);
   try{midi.outputs.get($('out').value).send([0xF0,0x43,0x7D,0x50,0x55,0x42,0x30,0x01,n,0xF7])}
   catch(e){finish('Could not send: '+e.message)}
 }
 function onMessage(e){
   const m=Array.from(e.data);
-  if(!reading||!valid(m))return;
+  if(!reading)return;
+  got.push(m.length+(valid(m)?'':' (rejected)'));
+  if(!valid(m))return;
   const n=parse(m);
   if(n===null)return;
   $('prog').value=n+1;render();
-  if(n<98)request(n+1);
+  if(n<98){clearTimeout(timer);say('Reading patch '+(n+2)+' of 99...');timer=setTimeout(()=>request(n+1),60)}
   else{complete=patches.filter(Boolean).length===99;finish(complete?'All 99 patches read. Save your backup now.':'Some patches are missing. Please read again.')}
 }
 function fill(sel,ports){
