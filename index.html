@@ -89,7 +89,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
  background:linear-gradient(135deg,#c9cbd1 0 14px,#6b6d74 22px,#0000 23px) top left/34px 34px no-repeat,linear-gradient(225deg,#c9cbd1 0 14px,#6b6d74 22px,#0000 23px) top right/34px 34px no-repeat,
  linear-gradient(45deg,#c9cbd1 0 14px,#6b6d74 22px,#0000 23px) bottom left/34px 34px no-repeat,linear-gradient(315deg,#c9cbd1 0 14px,#6b6d74 22px,#0000 23px) bottom right/34px 34px no-repeat,
  radial-gradient(#ffffff14 1px,#0000 1.5px) 0 0/5px 5px,radial-gradient(#0008 1px,#0000 1.5px) 2px 3px/5px 5px,var(--cover,#232327)}
-.amp .panel,.amp .grille{outline:2px solid var(--pipe,#d9cfb4);outline-offset:2px}.amp .grille{margin-top:12px}
+.amp .panel,.amp .grille{outline:2px solid var(--pipe,#d9cfb4);outline-offset:2px}.amp .grille{margin:0 0 12px}
 .cab .front{display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px;border-radius:8px;outline:2px solid var(--pipe);outline-offset:2px;background:var(--weave),var(--cloth)}
 .cab .front span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:4px;font-weight:700;color:#d8d8de}
 .cab.ten .cones b{width:78px;height:78px}.cab.ten .cones.quad{width:170px}
@@ -122,7 +122,7 @@ body:has(#work.split){max-width:1560px}
 tr.tools{display:none}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v40</small></h1>
+<h1>Magicstomp Manager <small>v41</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <button id="demo">Demo mode (no pedal)</button>
@@ -481,8 +481,8 @@ function amp(p,title,pars){
   const typeName=typePar&&(options(PARAMS.tables[typePar[4]]).find(x=>x[0]===get(p,typePar[0],typePar[1]))||[])[1];
   const look=LOOKS[typeName];
   const box=el('div',{className:look&&look[2]?'amp light':'amp'},
-    el('div',{className:'panel'},el('div',{className:'selects'},...pars.filter(isList).map(x=>control(p,x))),...pars.filter(x=>!isList(x)).map(x=>knob(p,x))),
-    el('div',{className:'grille'},el('span',{textContent:typeName||'MAGICSTOMP'})));
+    el('div',{className:'grille'},el('span',{textContent:typeName||'MAGICSTOMP'})),
+    el('div',{className:'panel'},el('div',{className:'selects'},...pars.filter(isList).map(x=>control(p,x))),...pars.filter(x=>!isList(x)).map(x=>knob(p,x))));
   if(WEAVES[typeName]){box.className+=' woven';box.style.setProperty('--weave',WEAVES[typeName])}
   if(look)['cover','panel',null,'cloth','pipe'].forEach((n,k)=>{if(n)box.style.setProperty('--'+n,look[k])});
   const cab=cabinet(p,pars);
