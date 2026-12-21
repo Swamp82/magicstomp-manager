@@ -60,6 +60,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .filters.bands .voice:first-child{grid-column:auto}.bands .knob{width:72px}
 .chart .base{stroke:#ffffff40;stroke-dasharray:3}.chart .dry{stroke:#fff}.chart path{stroke:#ff8a2a}.chart .head{stroke:#fff;opacity:.5}.chart p{color:#a7a2b8;font-size:10px}
 .voices.eq{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.eq .knob{width:52px}.eq .knobs{flex-wrap:nowrap;gap:2px}.eq .dial{width:44px;height:44px}
+.fold summary{cursor:pointer;font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:12px;padding:4px 0}
 .stomp.white{color:#17171a;background:linear-gradient(160deg,#f4f4f2,#c9c9c6);border-color:#fff}.stomp.white .knob output{color:#17171a}
 .stomp.white .tagged{outline-color:#17171a;background:#0002}
 .stomp.red{background:linear-gradient(160deg,#c03a32,#6e1a17);border-color:#e0665e}
@@ -78,7 +79,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v28</small></h1>
+<h1>Magicstomp Manager <small>v29</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -601,6 +602,7 @@ function assignments(p,pars,all){
     return el('div',{className:'slot n'+n},el('strong',{},badge(n),'Pedal knob '+n),select,el('p',{textContent:text}));
   }));
 }
+const folded=new Set(); // drive sections the user has closed, kept while the page is open
 // drive with EQ: laid out in signal order, with a chart of both equalisers
 function driveUnit(p,title,pars){
   const find=n=>pars.find(x=>x[3]===n),rename=(x,label)=>[x[0],x[1],x[2],label,x[4]];
@@ -631,9 +633,14 @@ function driveUnit(p,title,pars){
   const row=list=>el('div',{className:'knobs'},...list.map(x=>knob(p,x)));
   const section=(heading,...kids)=>el('div',{className:'voice'},el('h4',{textContent:heading}),...kids);
   const level=find('Pre EQ Level');
+  const fold=(heading,...kids)=>{
+    const d=el('details',{className:'voice fold',open:!folded.has(heading)},el('summary',{textContent:heading}),...kids);
+    d.ontoggle=()=>d.open?folded.delete(heading):folded.add(heading);
+    return d;
+  };
   const eqSection=([pre,count,colour,when],extra)=>{
     const boxes=bands(pre,count).map((b,i)=>section('Band '+(i+1),row(b.map((par,k)=>par&&rename(par,['Freq','Gain','Q'][k])).filter(Boolean))));
-    const s=section(when+': equaliser',...(extra?[row([rename(extra,'Level')])]:[]),el('div',{className:'voices eq'},...boxes));
+    const s=fold(when+': equaliser',...(extra?[row([rename(extra,'Level')])]:[]),el('div',{className:'voices eq'},...boxes));
     s.style.borderTop='3px solid '+colour;
     return s;
   };
@@ -641,7 +648,7 @@ function driveUnit(p,title,pars){
   const main=pars.filter(x=>!used.has(x));
   const box=el('div',{className:'stomp pitch drive'},el('h3',{textContent:title||'Drive'}),chart,
     eqSection(eqs[0],level),
-    section('Drive',...main.filter(isList).map(x=>control(p,x)),row(main.filter(x=>!isList(x)))),
+    fold('Drive',...main.filter(isList).map(x=>control(p,x)),row(main.filter(x=>!isList(x)))),
     eqSection(eqs[1]),el('footer',{},el('i'),el('b')));
   box.style.setProperty('--h',22);
   return box;
