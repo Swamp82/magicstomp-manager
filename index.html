@@ -25,6 +25,14 @@ fieldset{border:1px solid #2b2937;border-radius:8px;margin:10px 0}legend{color:#
 .dial input{position:absolute;inset:0;width:62px;height:62px;margin:0;padding:0;opacity:0;writing-mode:vertical-lr;direction:rtl;cursor:ns-resize;touch-action:none}
 .dial:focus-within{outline:2px solid #ff8a2a;outline-offset:2px}.knob output{color:#ffb070}
 .grille{height:150px;margin-top:10px;border-radius:8px;border:3px solid #2a2a2f;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#0000 0 3px,#ffffff12 3px 4px),repeating-linear-gradient(-45deg,#0000 0 3px,#ffffff12 3px 4px),#111114}
+.board{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch;justify-content:center}
+.stomp{display:flex;flex-direction:column;gap:10px;width:200px;padding:12px;border-radius:14px;color:#fff;background:linear-gradient(160deg,hsl(var(--h) 45% 38%),hsl(var(--h) 50% 20%));border:1px solid hsl(var(--h) 45% 55%);box-shadow:0 8px 20px #0008}
+.stomp.wide{width:370px}.stomp h3{margin:0;text-align:center;font-size:13px;text-transform:uppercase;letter-spacing:2px}
+.stomp .knobs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px}.stomp .knob output{color:#fff}
+.stomp .param{display:block;font-size:12px}.stomp .param output{display:none}
+.stomp footer{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:8px}
+.stomp footer i{width:9px;height:9px;border-radius:50%;background:#ff4a3d;box-shadow:0 0 8px 2px #ff4a3d}
+.stomp footer b{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#eee,#8a8c93 55%,#55565d);border:5px solid #2a2b30}
 .grille{flex-direction:column;gap:12px;height:auto;min-height:150px;padding:14px}
 .cones{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
 .cones b{width:96px;height:96px;border-radius:50%;opacity:.75;background:radial-gradient(circle,#55565e 0 12%,#17181c 14% 34%,#2b2c33 36%,#121317 62%,#4a4b53 64% 68%,#0c0c0e 70%)}
@@ -32,7 +40,7 @@ fieldset{border:1px solid #2b2937;border-radius:8px;margin:10px 0}legend{color:#
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v13</small></h1>
+<h1>Magicstomp Manager <small>v14</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -284,7 +292,9 @@ function touched(){
   $('write').disabled=$('undo').disabled=!midi||!n;
 }
 function control(p,[o,l,,label,ti]){
-  const all=options(PARAMS.tables[ti]).filter(x=>x[1]!==''),cur=get(p,o,l);
+  let all=options(PARAMS.tables[ti]);const cur=get(p,o,l);
+  if(label.startsWith('Knob '))all=all.map(x=>x[0]===0&&!x[1]?[0,'Not assigned']:x);
+  all=all.filter(x=>x[1]!=='');
   let at=all.findIndex(x=>x[0]===cur);
   const out=el('output',{textContent:at<0?'(value '+cur+')':all[at][1]});
   const pick=i=>{set(p,o,l,all[i][0]);out.textContent=all[i][1];live(o,l);touched();if(label==='Amp Type'||label==='Speaker Simulator')drawEditor()};
@@ -304,15 +314,28 @@ function knob(p,[o,l,,label,ti]){
   const turn=()=>dial.style.setProperty('--p',last?input.value/last:0);
   input.oninput=()=>{const i=+input.value;set(p,o,l,all[i][0]);out.textContent=all[i][1];turn();live(o,l);touched()};
   input.setAttribute('aria-label',label);turn();
+  dial.onwheel=e=>{e.preventDefault();input.value=+input.value+(e.deltaY<0?1:-1);input.oninput()};
   return el('div',{className:'knob'},el('div',{textContent:label}),dial,out);
 }
 function amp(p,title,pars){
-  const isList=par=>options(PARAMS.tables[par[4]]).length<=40;
   return el('div',{className:'amp'},
     el('div',{className:'panel'},el('div',{className:'selects'},...pars.filter(isList).map(x=>control(p,x))),...pars.filter(x=>!isList(x)).map(x=>knob(p,x))),
     cabinet(p,pars));
 }
 // speakers and colour follow the chosen speaker simulation and amp type
+function isList(par){
+  const all=options(PARAMS.tables[par[4]]);
+  return all.length<=40&&all.filter(x=>!/^(-?\d|Thru|Off)/.test(x[1])).length>all.length/2;
+}
+function stomp(p,title,pars){
+  let hue=0;for(const ch of title)hue=(hue*31+ch.charCodeAt(0))%360;
+  const knobs=pars.filter(x=>!isList(x));
+  const box=el('div',{className:pars.length>6?'stomp wide':'stomp'},el('h3',{textContent:title||'Effect'}),
+    el('div',{className:'knobs'},...knobs.map(x=>knob(p,x))),...pars.filter(isList).map(x=>control(p,x)),
+    el('footer',{},el('i'),el('b')));
+  box.style.setProperty('--h',hue);
+  return box;
+}
 function cabinet(p,pars){
   const chosen=name=>{const par=pars.find(x=>x[3]===name);if(!par)return '';
     const hit=options(PARAMS.tables[par[4]]).find(x=>x[0]===get(p,par[0],par[1]));return hit?hit[1]:''};
@@ -331,7 +354,13 @@ function drawEditor(){
     groups.get(par[2]).push(par);
   }
   $('edtitle').textContent=(editing+1)+' '+nameOf(p)+' ('+typeOf(p)+')';
-  $('edbody').replaceChildren(...[...groups].map(([g,pars])=>/^(Amp|Distortion)$/.test(g)?amp(p,g,pars):el('fieldset',{},el('legend',{textContent:g||'Settings'}),...pars.map(x=>control(p,x)))));
+  const top=[],board=el('div',{className:'board'});
+  for(const [g,pars] of groups){
+    if(g==='Patch Common Parameters')top.push(el('fieldset',{},el('legend',{textContent:'Pedal knob assignments'}),...pars.map(x=>control(p,x))));
+    else if(/^(Amp|Distortion)$/.test(g))top.push(amp(p,g,pars));
+    else board.append(stomp(p,g,pars));
+  }
+  $('edbody').replaceChildren(...top,board);
   if(!groups.size)$('edbody').replaceChildren(el('p',{textContent:'No settings available for this effect type.'}));
 }
 async function audition(){
