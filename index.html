@@ -106,9 +106,20 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .cones b{width:96px;height:96px;border-radius:50%;opacity:.75;background:radial-gradient(circle,#55565e 0 12%,#17181c 14% 34%,#2b2c33 36%,#121317 62%,#4a4b53 64% 68%,#0c0c0e 70%)}
 .cones.quad{width:204px}
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
+/* wide screens: patch list on the left, the chosen patch on the right */
+@media screen and (min-width:1000px){
+body:has(#work.split){max-width:1560px}
+#work.split{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:start}
+#work.split #side{grid-column:1;grid-row:1;position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}
+#work.split #editor{grid-column:2;grid-row:1;margin:12px 0}
+#work.split .act{display:none}#work.split td,#work.split th{padding:4px}#work.split td input{width:8.5em;cursor:pointer}
+#work.split td:nth-child(3),#work.split th:nth-child(3){font-size:12px;color:#a7a2b8}
+#work.split tbody tr{cursor:pointer}#work.split tbody tr:hover{background:#ffffff0d}#work.split tbody tr.sel{background:#6d4bd8}#work.split tr.sel td{color:#fff}
+#work.split #search,#work.split #type{width:100%;box-sizing:border-box}
+}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v37</small></h1>
+<h1>Magicstomp Manager <small>v38</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -124,9 +135,9 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 <div class="bar" id="stuck" hidden><button id="retry">Try this patch again</button><button id="skip">Skip it and continue</button></div>
 <progress id="prog" max="99" value="0"></progress>
 <p id="status" role="status">Plug in the pedal, then press Connect. Use Chrome or Edge.</p>
-<section id="editor" hidden><div class="bar"><strong id="edtitle"></strong><button id="edsend">Send to pedal again</button><button id="edrevert">Revert this patch</button><button id="edclose">Close</button></div><div id="edbody"></div><p><small>You hear changes straight away if connected. They are stored only when you press Write changes to pedal.</small></p></section>
-<div class="bar"><input id="search" type="search" placeholder="Search name"><select id="type"><option value="">All effect types</option></select></div>
-<table><thead><tr><th>#</th><th>Name</th><th>Effect type</th><th class="act">Actions</th></tr></thead><tbody id="list"></tbody></table>
+<div id="work"><section id="editor" hidden><div class="bar"><strong id="edtitle"></strong><button id="edsend">Send to pedal again</button><button id="edrevert">Revert this patch</button><button id="edclose">Close</button></div><div id="edbody"></div><p><small>You hear changes straight away if connected. They are stored only when you press Write changes to pedal.</small></p></section>
+<div id="side"><div class="bar"><input id="search" type="search" placeholder="Search name"><select id="type"><option value="">All effect types</option></select></div>
+<table><thead><tr><th>#</th><th>Name</th><th>Effect type</th><th class="act">Actions</th></tr></thead><tbody id="list"></tbody></table></div></div>
 <p><small>Renaming and moving only change this list until you press Write. GPL-3.0. Message format taken from <a href="https://github.com/dulnikovsky/magicstompfrenzy">MagicstompFrenzy</a> by Robert Vetter. Not a Yamaha product.</small></p>
 <script src="params.js"></script>
 <script>
@@ -309,7 +320,9 @@ function row(p,n){
     btn('Try on pedal','Load into temporary memory without storing',()=>job(async()=>{await sendPatch(p,n,0x03);say('Sent "'+nameOf(p)+'" to the pedal\'s temporary memory. Nothing was stored.')}),!midi||p.odd));
   const f=file&&file[n];
   if(f&&!same(f,p))act.append(btn('Use file: '+nameOf(f),'Replace with the version in the backup file',()=>{slots[n]=copy(f);closeEditor();render()},f.odd||p.odd));
-  return el('tr',{className:pedal[n]&&!same(p,pedal[n])?'changed':''},el('td',{textContent:n+1}),el('td',{},name),el('td',{textContent:typeOf(p)+(p.odd?' (check: wrong size)':'')}),act);
+  // with the editor open, clicking anywhere on a row shows that patch
+  const choose=e=>{const tag=e.target.tagName;if(busy||p.odd||editing===null||tag==='BUTTON'||tag==='INPUT'&&editing===n)return;openEditor(n)};
+  return el('tr',{className:[pedal[n]&&!same(p,pedal[n])?'changed':'',editing===n?'sel':''].join(' ').trim(),onclick:choose},el('td',{textContent:n+1}),el('td',{},name),el('td',{textContent:typeOf(p)+(p.odd?' (check: wrong size)':'')}),act);
 }
 function render(){
   const q=$('search').value.toLowerCase(),t=$('type').value;
@@ -746,10 +759,15 @@ async function audition(){
 }
 async function openEditor(n){
   if(typeof PARAMS==='undefined')return say('params.js did not load. Reload the page.');
-  editing=n;queue.clear();drawEditor();$('editor').hidden=false;$('editor').scrollIntoView();
+  editing=n;queue.clear();drawEditor();$('editor').hidden=false;$('work').className='split';render();$('editor').scrollIntoView();
+  const chosen=$('list').querySelector&&$('list').querySelector('tr.sel'),side=$('side');
+  if(chosen){ // bring the row into view inside the list, without moving the page
+    const at=chosen.getBoundingClientRect().top-side.getBoundingClientRect().top;
+    if(at<0||at>side.clientHeight-40)side.scrollTop+=at-side.clientHeight/2;
+  }
   await audition();
 }
-function closeEditor(){editing=null;queue.clear();$('editor').hidden=true}
+function closeEditor(){editing=null;queue.clear();$('editor').hidden=true;$('work').className=''}
 $('edclose').onclick=closeEditor;
 $('edsend').onclick=audition;
 $('edrevert').onclick=async()=>{
