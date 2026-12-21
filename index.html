@@ -29,11 +29,15 @@ fieldset{border:1px solid #2b2937;border-radius:8px;margin:10px 0}legend{color:#
 .slot{border:2px solid var(--c);border-radius:12px;padding:10px;text-align:center}.slot select{width:100%}.slot p{margin:6px 0 0;font-size:13px}
 em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-right:4px;background:var(--c);color:#111;font:700 13px/19px system-ui;font-style:normal;text-align:center}
 .n1{--c:#ffd93d}.n2{--c:#45e0ff}.n3{--c:#ff77c8}
+.pick{display:flex;justify-content:center;gap:4px;margin-top:3px}
+.pick button{width:20px;height:20px;padding:0;border-radius:50%;font-size:11px;line-height:18px;border:1px solid var(--c);background:#17171c;color:#fff}
+.pick button[aria-pressed=true]{background:var(--c);color:#111;font-weight:700}
 .tagged{outline:2px solid #fff;outline-offset:2px;border-radius:8px;background:#0006}
 .board{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch;justify-content:center}
 .stomp{display:flex;flex-direction:column;gap:10px;width:200px;padding:12px;border-radius:14px;color:#fff;background:linear-gradient(160deg,hsl(var(--h) 45% 38%),hsl(var(--h) 50% 20%));border:1px solid hsl(var(--h) 45% 55%);box-shadow:0 8px 20px #0008}
 .stomp.wide{width:370px}
 .stomp.white{color:#17171a;background:linear-gradient(160deg,#f4f4f2,#c9c9c6);border-color:#fff}.stomp.white .knob output{color:#17171a}
+.stomp.white .tagged{outline-color:#17171a;background:#0002}
 .stomp.red{background:linear-gradient(160deg,#c03a32,#6e1a17);border-color:#e0665e}
 .stomp.blue{background:linear-gradient(160deg,#2f66c4,#16336b);border-color:#6794e6}
 .stomp.green{background:linear-gradient(160deg,#2f8f4a,#14482a);border-color:#5cc078}
@@ -50,7 +54,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v16</small></h1>
+<h1>Magicstomp Manager <small>v17</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -364,16 +368,39 @@ function cabinet(p,pars){
 let tags=new Map();
 const knobTarget=k=>k<11?32+2*k:43+k; // order of MagicstompFrenzy's knob tables
 const badge=n=>el('em',{className:'tag n'+n,textContent:n});
+let assignable=new Map(),knobOffsets=[2,4,6]; // setting offset -> value to store in a pedal knob
+function assign(n,k){
+  const p=slots[editing],o=knobOffsets[n-1];
+  set(p,o,2,k);live(o,2);touched();drawEditor();
+}
 function mark(box,o){
-  for(const n of tags.get(o)||[]){box.prepend(badge(n))}
-  if(tags.has(o))box.className+=' tagged';
+  const on=tags.get(o)||[];
+  if(on.length)box.className+=' tagged';
+  if(assignable.has(o))box.append(el('div',{className:'pick'},...[1,2,3].map(n=>{
+    const active=on.includes(n),btn=el('button',{type:'button',className:'n'+n,textContent:n,
+      title:active?'Remove from pedal knob '+n:'Control this with pedal knob '+n,
+      onclick:e=>{e.preventDefault();assign(n,active?0:assignable.get(o))}});
+    btn.setAttribute('aria-pressed',active);
+    return btn;
+  })));
   return box;
 }
 function assignments(p,pars,all){
-  tags=new Map();
-  return el('div',{className:'assign'},...[...pars].sort((a,b)=>a[0]-b[0]).map((par,i)=>{
-    const [o,l,,,ti]=par,k=get(p,o,l),n=i+1;
-    const hit=options(PARAMS.tables[ti]).find(x=>x[0]===k),name=hit?hit[1]:'';
+  tags=new Map();assignable=new Map();
+  return el('div',{className:'assign'},...[...pars].sort((x,y)=>x[0]-y[0]).map((par,i)=>{
+    const [o,l,,,ti]=par,k=get(p,o,l),n=i+1;knobOffsets[i]=o;
+    const list=options(PARAMS.tables[ti]),groups=new Map();
+    const select=el('select',{onchange:e=>assign(n,+e.target.value)},el('option',{value:0,textContent:'Not assigned'}));
+    for(const [v,name] of list){
+      if(!name)continue;
+      const t=all.find(x=>x[0]>=32&&x[0]===knobTarget(v)),g=t?t[2]||'Settings':'Other';
+      if(t)assignable.set(t[0],v);
+      if(!groups.has(g))groups.set(g,el('optgroup',{label:g}));
+      groups.get(g).append(el('option',{value:v,textContent:name}));
+    }
+    select.append(...groups.values());
+    const hit=list.find(x=>x[0]===k),name=hit?hit[1]:'';
+    select.value=name?k:0;select.setAttribute('aria-label','Pedal knob '+n);
     const target=name&&all.find(x=>x[0]>=32&&x[0]===knobTarget(k));
     let text='Turning it does nothing.';
     if(target){
@@ -381,9 +408,7 @@ function assignments(p,pars,all){
       const now=options(PARAMS.tables[target[4]]).find(x=>x[0]===get(p,target[0],target[1]));
       text='Controls '+[target[2],target[3]].filter(Boolean).join(' › ')+(now?' (now '+now[1]+')':'');
     }else if(name)text='Controls '+name+' (not shown below).';
-    const row=control(p,par),select=row.querySelector?row.querySelector('select,input'):null;
-    if(select){select.setAttribute('aria-label','Pedal knob '+n);select.addEventListener('change',drawEditor)}
-    return el('div',{className:'slot n'+n},el('strong',{},badge(n),'Pedal knob '+n),select||row,el('p',{textContent:text}));
+    return el('div',{className:'slot n'+n},el('strong',{},badge(n),'Pedal knob '+n),select,el('p',{textContent:text}));
   }));
 }
 function drawEditor(){
