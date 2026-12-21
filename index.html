@@ -119,9 +119,10 @@ body:has(#work.split){max-width:1560px}
 }
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v38</small></h1>
+<h1>Magicstomp Manager <small>v39</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
+<button id="demo">Demo mode (no pedal)</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
 <input id="range" placeholder="all, or e.g. 1-10, 25" aria-label="Slots to read"><button id="read" disabled>Read patches</button>
 </div>
@@ -146,7 +147,7 @@ const HEAD=[0xF0,0x43,0x7D,0x30,0x55,0x42,0x39,0x39];
 const COUNT=99;
 const $=id=>document.getElementById(id);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let midi,slots=[],pedal=[],file=null,busy=false,waiting=null,got=[],backedUp=false,failed=0,wanted=[];
+let demo=null,midi,slots=[],pedal=[],file=null,busy=false,waiting=null,got=[],backedUp=false,failed=0,wanted=[];
 const say=t=>$('status').textContent=t;
 
 // ---- messages ----
@@ -295,6 +296,8 @@ function parseFile(b){
 
 // ---- screen ----
 function buttons(){
+  $('demo').hidden=!demo&&!!midi&&slots.some(Boolean);
+  $('demo').textContent=demo?'Exit demo':'Demo mode (no pedal)';
   const any=slots.some(Boolean),n=changed().length;
   $('read').disabled=!midi||busy||!$('in').value||!$('out').value;
   $('save').disabled=$('csv').disabled=busy||!any;
@@ -317,7 +320,7 @@ function row(p,n){
   const act=el('td',{className:'act'},
     btn('Edit','Change the effect settings',()=>openEditor(n),p.odd),btn('▲','Swap with the slot above',()=>move(n,n-1),!slots[n-1]||p.odd||slots[n-1].odd),btn('▼','Swap with the slot below',()=>move(n,n+1),!slots[n+1]||p.odd||slots[n+1].odd),
     btn('Copy to…','Copy over another slot',()=>copyTo(n),p.odd),
-    btn('Try on pedal','Load into temporary memory without storing',()=>job(async()=>{await sendPatch(p,n,0x03);say('Sent "'+nameOf(p)+'" to the pedal\'s temporary memory. Nothing was stored.')}),!midi||p.odd));
+    btn('Try on pedal','Load into temporary memory without storing',()=>job(async()=>{await sendPatch(p,n,0x03);say('Sent "'+nameOf(p)+'" to the pedal\'s temporary memory. Nothing was stored.')}),!midi||p.odd||!!demo));
   const f=file&&file[n];
   if(f&&!same(f,p))act.append(btn('Use file: '+nameOf(f),'Replace with the version in the backup file',()=>{slots[n]=copy(f);closeEditor();render()},f.odd||p.odd));
   // with the editor open, clicking anywhere on a row shows that patch
@@ -353,7 +356,7 @@ function options(t){
 }
 // live change: only the newest value per setting is sent
 async function live(o,l){
-  if(!midi||!output())return;
+  if(demo||!midi||!output())return;
   queue.set(o,l);
   if(sending)return;
   sending=true;
@@ -755,7 +758,7 @@ function drawEditor(){
 }
 async function audition(){
   const n=editing;
-  if(midi&&output())await job(async()=>{await sendPatch(slots[n],n,0x03);say('Patch '+(n+1)+' loaded into temporary memory for editing.')});
+  if(!demo&&midi&&output())await job(async()=>{await sendPatch(slots[n],n,0x03);say('Patch '+(n+1)+' loaded into temporary memory for editing.')});
 }
 async function openEditor(n){
   if(typeof PARAMS==='undefined')return say('params.js did not load. Reload the page.');
@@ -794,7 +797,45 @@ $('connect').onclick=async()=>{
   midi.onstatechange=scan;scan();
   say(midi.inputs.size&&midi.outputs.size?'Connected. Check that both lists show the pedal.':'No MIDI ports found. Check the driver and the USB cable.');
 };
+// made-up patches to look around with: nothing is sent to a pedal or remembered
+const DEMOS=[[55,'Demo Chorus','Clean 1','American 2x12'],[57,'Demo Trem','Drive 1','British 4x12'],[47,'Demo Drive'],[45,'Demo Filter'],
+  [23,'Demo Pulse'],[25,'Demo Harmony'],[8,'Demo Heavy','Heavy 1','Modern 4x12'],[14,'Demo Echo'],[9,'Demo Hall']];
+function demoPatch([type,name,ampType,speaker]){
+  const p={common:Array(32).fill(0),effect:Array(127).fill(0)},pars=PARAMS.types[type]||[];
+  p.common[1]=type;setName(p,name);
+  let band=0;
+  for(const [o,l,g,label,ti] of pars){
+    if(o<32)continue;
+    const all=options(PARAMS.tables[ti]).filter(x=>x[1]!=='');if(!all.length)continue;
+    const named=label==='Amp Type'?ampType:label==='Speaker Simulator'?speaker:null;
+    let at=/Freq|Speed/.test(label)?.35:/Depth/.test(label)?.6:.5;
+    if(/EQ .*Gain/.test(label))at=[.7,.35,.6,.4][band++%4];
+    const filter=(g||'').match(/^Filter (\d)/);
+    if(filter&&/^Freq/.test(label))at=[.25,.5,.75][filter[1]-1];
+    if(filter&&/^Type/.test(label))at=(filter[1]-1)/2;
+    const hit=all.find(x=>x[1]===named)||all[Math.round((all.length-1)*at)];
+    set(p,o,l,hit[0]);
+  }
+  // give the three pedal knobs something to turn
+  const knobs=pars.filter(x=>x[3].startsWith('Knob ')).sort((x,y)=>x[0]-y[0]);
+  const targets=knobs.length?options(PARAMS.tables[knobs[0][4]]).filter(x=>x[1]&&pars.some(t=>t[0]>=32&&t[0]===knobTarget(x[0]))):[];
+  knobs.forEach(([o],i)=>{if(targets[i])set(p,o,2,targets[i][0])});
+  return p;
+}
+function leaveDemo(){
+  if(!demo)return;
+  closeEditor();({slots,pedal,file}=demo);demo=null;render();
+}
+$('demo').onclick=()=>{
+  if(busy)return;
+  if(demo){leaveDemo();return say('Demo closed.')}
+  if(typeof PARAMS==='undefined')return say('params.js did not load. Reload the page.');
+  closeEditor();demo={slots,pedal,file};pedal=[];file=null;slots=DEMOS.map(demoPatch);render();
+  openEditor(0);
+  say('Demo mode: made-up patches to try the editor. Nothing is sent to the pedal or saved.');
+};
 $('read').onclick=()=>{
+  leaveDemo();
   const list=parseRange($('range').value);
   if(!list)return say('Type slot numbers from 1 to 99, for example 1-10, 25.');
   if(changed().some(n=>list.includes(n))&&!confirm('Reading again discards your unwritten changes in these slots. Continue?'))return;
@@ -811,6 +852,7 @@ $('open').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   const found=parseFile(new Uint8Array(await f.arrayBuffer()));e.target.value='';
   if(!found.some(Boolean))return say('No patches found in '+f.name+'.');
+  leaveDemo();
   if(pedal.some(Boolean)){file=found;say('Comparing with '+f.name+'. Rows that differ have a "Use file" button.')}
   else{slots=found;say('Showing '+f.name+'. Read the pedal first if you want to restore from it.')}
   render();
