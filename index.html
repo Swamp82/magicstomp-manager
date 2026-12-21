@@ -32,11 +32,11 @@ fieldset{border:1px solid #2b2937;border-radius:8px;margin:10px 0}legend{color:#
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v11</small></h1>
+<h1>Magicstomp Manager <small>v12</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
-<button id="read" disabled>Read patches</button>
+<input id="range" placeholder="all, or e.g. 1-10, 25" aria-label="Slots to read"><button id="read" disabled>Read patches</button>
 </div>
 <div class="bar">
 <button id="save" disabled>Save backup (.syx)</button>
@@ -59,7 +59,7 @@ const HEAD=[0xF0,0x43,0x7D,0x30,0x55,0x42,0x39,0x39];
 const COUNT=99;
 const $=id=>document.getElementById(id);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let midi,slots=[],pedal=[],file=null,busy=false,waiting=null,got=[],backedUp=false,failed=0;
+let midi,slots=[],pedal=[],file=null,busy=false,waiting=null,got=[],backedUp=false,failed=0,wanted=[];
 const say=t=>$('status').textContent=t;
 
 // ---- messages ----
@@ -125,21 +125,33 @@ async function job(fn){
   catch(e){say('MIDI problem: '+e.message+'. Close other MIDI programs and try again.')}
   busy=false;render();
 }
+// "1-10, 25" gives slot indexes; blank gives all; anything else gives null
+function parseRange(text){
+  if(!text.trim())return [...Array(COUNT).keys()];
+  const found=new Set();
+  for(const part of text.split(',')){
+    const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/),a=m&&+m[1],b=m&&+(m[2]||m[1]);
+    if(!m||a<1||b>COUNT||a>b)return null;
+    for(let i=a;i<=b;i++)found.add(i-1);
+  }
+  return [...found].sort((x,y)=>x-y);
+}
 async function readFrom(start){
-  $('stuck').hidden=true;
-  for(let n=start;n<COUNT;n++){
-    say('Reading patch '+(n+1)+' of 99...');
+  $('stuck').hidden=true;$('prog').max=wanted.length;
+  for(let i=start;i<wanted.length;i++){
+    const n=wanted[i];
+    say('Reading patch '+(n+1)+' ('+(i+1)+' of '+wanted.length+')...');
     const p=await fetchPatch(n);
     if(!p){
-      failed=n;$('stuck').hidden=false;
+      failed=i;$('stuck').hidden=false;
       return say('No complete answer for patch '+(n+1)+'. Message sizes received: '+(got.join(', ')||'none')+'. Press a button on the pedal, then choose below.');
     }
-    pedal[n]=p;slots[n]=copy(p);$('prog').value=n+1;render();
+    pedal[n]=p;slots[n]=copy(p);$('prog').value=i+1;render();
     await sleep(100);
   }
   const list=a=>a.map(n=>n+1).join(', ');
-  const all=[...Array(COUNT).keys()],miss=all.filter(n=>!pedal[n]),odd=all.filter(n=>pedal[n]&&pedal[n].odd);
-  say((miss.length?'Finished. Missing patches: '+list(miss)+'.':'All 99 patches read. Save your backup now.')+(odd.length?' Check these, their data had the wrong size (they will not be written back): '+list(odd)+'.':''));
+  const miss=wanted.filter(n=>!pedal[n]),odd=wanted.filter(n=>pedal[n]&&pedal[n].odd);
+  say((miss.length?'Finished. Missing patches: '+list(miss)+'.':(wanted.length===COUNT?'All 99 patches read. Save your backup now.':wanted.length+' patch(es) read.'))+(odd.length?' Check these, their data had the wrong size (they will not be written back): '+list(odd)+'.':''));
 }
 const changed=()=>[...Array(COUNT).keys()].filter(n=>pedal[n]&&slots[n]&&!same(slots[n],pedal[n]));
 async function writeChanges(){
@@ -194,7 +206,7 @@ function move(a,b){
 }
 function copyTo(n){
   const to=parseInt(prompt('Copy "'+nameOf(slots[n])+'" over which slot (1-99)?'),10)-1;
-  if(to>=0&&to<COUNT){if(slots[to]&&slots[to].odd)return say('Slot '+(to+1)+' has damaged data and is left alone.');slots[to]=copy(slots[n]);closeEditor();render()}
+  if(to>=0&&to<COUNT){if(!slots[to])return say('Read slot '+(to+1)+' first.');if(slots[to]&&slots[to].odd)return say('Slot '+(to+1)+' has damaged data and is left alone.');slots[to]=copy(slots[n]);closeEditor();render()}
 }
 function row(p,n){
   const name=el('input',{value:nameOf(p),maxLength:12,disabled:busy||p.odd,onchange:e=>{setName(p,e.target.value);render()}});
@@ -343,8 +355,11 @@ $('connect').onclick=async()=>{
   say(midi.inputs.size&&midi.outputs.size?'Connected. Check that both lists show the pedal.':'No MIDI ports found. Check the driver and the USB cable.');
 };
 $('read').onclick=()=>{
-  if(changed().length&&!confirm('Reading again discards your unwritten changes. Continue?'))return;
-  closeEditor();slots=[];pedal=[];backedUp=false;$('prog').value=0;
+  const list=parseRange($('range').value);
+  if(!list)return say('Type slot numbers from 1 to 99, for example 1-10, 25.');
+  if(changed().some(n=>list.includes(n))&&!confirm('Reading again discards your unwritten changes in these slots. Continue?'))return;
+  closeEditor();backedUp=false;$('prog').value=0;wanted=list;
+  if(list.length===COUNT){slots=[];pedal=[]}else list.forEach(n=>{delete slots[n];delete pedal[n]});
   return job(()=>readFrom(0));
 };
 $('retry').onclick=()=>job(()=>readFrom(failed));
