@@ -25,10 +25,14 @@ fieldset{border:1px solid #2b2937;border-radius:8px;margin:10px 0}legend{color:#
 .dial input{position:absolute;inset:0;width:62px;height:62px;margin:0;padding:0;opacity:0;writing-mode:vertical-lr;direction:rtl;cursor:ns-resize;touch-action:none}
 .dial:focus-within{outline:2px solid #ff8a2a;outline-offset:2px}.knob output{color:#ffb070}
 .grille{height:150px;margin-top:10px;border-radius:8px;border:3px solid #2a2a2f;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#0000 0 3px,#ffffff12 3px 4px),repeating-linear-gradient(-45deg,#0000 0 3px,#ffffff12 3px 4px),#111114}
+.grille{flex-direction:column;gap:12px;height:auto;min-height:150px;padding:14px}
+.cones{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.cones b{width:96px;height:96px;border-radius:50%;opacity:.75;background:radial-gradient(circle,#55565e 0 12%,#17181c 14% 34%,#2b2c33 36%,#121317 62%,#4a4b53 64% 68%,#0c0c0e 70%)}
+.cones.quad{width:204px}
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v10</small></h1>
+<h1>Magicstomp Manager <small>v11</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -255,7 +259,7 @@ function control(p,[o,l,,label,ti]){
   const all=options(PARAMS.tables[ti]).filter(x=>x[1]!==''),cur=get(p,o,l);
   let at=all.findIndex(x=>x[0]===cur);
   const out=el('output',{textContent:at<0?'(value '+cur+')':all[at][1]});
-  const pick=i=>{set(p,o,l,all[i][0]);out.textContent=all[i][1];live(o,l);touched()};
+  const pick=i=>{set(p,o,l,all[i][0]);out.textContent=all[i][1];live(o,l);touched();if(label==='Amp Type'||label==='Speaker Simulator')drawEditor()};
   let input;
   if(all.length<=40){
     input=el('select',{onchange:e=>pick(+e.target.value)},...all.map((x,i)=>el('option',{value:i,textContent:x[1]})));
@@ -278,7 +282,19 @@ function amp(p,title,pars){
   const isList=par=>options(PARAMS.tables[par[4]]).length<=40;
   return el('div',{className:'amp'},
     el('div',{className:'panel'},el('div',{className:'selects'},...pars.filter(isList).map(x=>control(p,x))),...pars.filter(x=>!isList(x)).map(x=>knob(p,x))),
-    el('div',{className:'grille'},el('span',{textContent:'MAGICSTOMP'})));
+    cabinet(p,pars));
+}
+// speakers and colour follow the chosen speaker simulation and amp type
+function cabinet(p,pars){
+  const chosen=name=>{const par=pars.find(x=>x[3]===name);if(!par)return '';
+    const hit=options(PARAMS.tables[par[4]]).find(x=>x[0]===get(p,par[0],par[1]));return hit?hit[1]:''};
+  const spk=chosen('Speaker Simulator'),size=spk.match(/(\d)\s*x\s*\d+/i),count=size?+size[1]:spk&&spk!=='Off'?1:0;
+  const family=chosen('Amp Type').split(' ')[0];
+  let hue=0;for(const ch of family)hue=(hue*31+ch.charCodeAt(0))%360;
+  const cab=el('div',{className:'grille'},el('div',{className:count===4?'cones quad':'cones'},...Array.from({length:count},()=>el('b'))),
+    el('span',{textContent:[family||'MAGICSTOMP',spk==='Off'?'no speaker':spk].filter(Boolean).join(' · ')}));
+  if(family)cab.style.borderColor='hsl('+hue+' 55% 45%)';
+  return cab;
 }
 function drawEditor(){
   const p=slots[editing],groups=new Map();
