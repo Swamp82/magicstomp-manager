@@ -78,7 +78,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v27</small></h1>
+<h1>Magicstomp Manager <small>v28</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -474,12 +474,12 @@ function pitch(p,pars){
     el('p',{textContent:'Mode 1 to 10 sets the pitch shift precision.'}),el('footer',{},el('i'),el('b')));
 }
 // one pedal with a section per filter
-// approximate response of one filter (standard second-order shapes)
+// approximate response of one filter (standard second-order shapes) as [real, imaginary], so filters can be added
 function response(type,f0,q,f){
-  const r=f/f0,den=Math.hypot(1-r*r,r/q);
-  return (type.startsWith('Low')?1:type.startsWith('High')?r*r:r/q)/den;
+  const r=f/f0,a=1-r*r,b=r/q,d=a*a+b*b;
+  const [u,v]=type.startsWith('Low')?[1,0]:type.startsWith('High')?[-r*r,0]:[0,b];
+  return [(u*a+v*b)/d,(v*a-u*b)/d];
 }
-const CURVES=['#ffd93d','#45e0ff','#ff77c8'];
 function filterChart(p,groups){
   const box=el('div',{className:'chart'}),sections=[...groups];
   const x=f=>40+Math.log(f/20)/Math.log(1000)*540,y=db=>10+(18-Math.max(-42,Math.min(18,db)))*2.5;
@@ -487,19 +487,23 @@ function filterChart(p,groups){
     let out='';
     for(const f of [20,100,1000,10000,20000])out+='<line x1="'+x(f)+'" x2="'+x(f)+'" y1="10" y2="160"/><text x="'+x(f)+'" y="174">'+(f<1000?f:f/1000+'k')+'</text>';
     for(const db of [12,0,-12,-24,-36])out+='<line x1="40" x2="580" y1="'+y(db)+'" y2="'+y(db)+'"/><text x="20" y="'+(y(db)+3)+'">'+db+'</text>';
-    let n=0;
+    const filters=[];
     for(const [g,pars] of sections){
       if(!/^Filter/.test(g))continue;
       const val=name=>{const par=pars.find(a=>a[3].startsWith(name));if(!par)return '';
         const hit=options(PARAMS.tables[par[4]]).find(a=>a[0]===get(p,par[0],par[1]));return hit?hit[1]:''};
-      const type=val('Type'),f0=parseFloat(val('Freq')),level=+val('Level'),q=0.7+(+val('Resonance'))*0.4,colour=CURVES[n++%3];
-      if(!type||!f0||!level)continue;
-      let d='';
-      for(let i=0;i<=270;i++){const f=20*Math.pow(1000,i/270);d+=(i?'L':'M')+x(f).toFixed(1)+' '+y(20*Math.log10(response(type,f0,q,f)*level/100)).toFixed(1)}
-      out+='<path stroke="'+colour+'" d="'+d+'"/>';
+      const type=val('Type'),f0=parseFloat(val('Freq')),level=+val('Level'),q=0.7+(+val('Resonance'))*0.4;
+      if(type&&f0&&level)filters.push([type,f0,q,level/100]);
     }
-    box.innerHTML='<svg viewBox="0 0 590 180" role="img" aria-label="Approximate frequency response of the three filters">'+out+'</svg>'
-      +'<p><span style="color:'+CURVES[0]+'">Filter 1</span> · <span style="color:'+CURVES[1]+'">Filter 2</span> · <span style="color:'+CURVES[2]+'">Filter 3</span> — approximate shape in dB over Hz, not measured</p>';
+    let d='';
+    for(let i=0;i<=540;i++){
+      const f=20*Math.pow(1000,i/540);let re=0,im=0;
+      for(const [type,f0,q,level] of filters){const h=response(type,f0,q,f);re+=h[0]*level;im+=h[1]*level}
+      d+=(i?'L':'M')+x(f).toFixed(1)+' '+y(20*Math.log10(Math.hypot(re,im))).toFixed(1);
+    }
+    if(filters.length)out+='<path d="'+d+'"/>';
+    box.innerHTML='<svg viewBox="0 0 590 180" role="img" aria-label="Approximate combined frequency response of the three filters">'+out+'</svg>'
+      +'<p>The three filters added together: approximate shape in dB over Hz, not measured</p>';
   };
   redraws.push(draw);draw();
   return box;
