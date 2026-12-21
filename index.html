@@ -32,7 +32,7 @@ fieldset{border:1px solid #2b2937;border-radius:8px;margin:10px 0}legend{color:#
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v12</small></h1>
+<h1>Magicstomp Manager <small>v13</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -146,7 +146,7 @@ async function readFrom(start){
       failed=i;$('stuck').hidden=false;
       return say('No complete answer for patch '+(n+1)+'. Message sizes received: '+(got.join(', ')||'none')+'. Press a button on the pedal, then choose below.');
     }
-    pedal[n]=p;slots[n]=copy(p);$('prog').value=i+1;render();
+    pedal[n]=p;slots[n]=copy(p);$('prog').value=i+1;remember();render();
     await sleep(100);
   }
   const list=a=>a.map(n=>n+1).join(', ');
@@ -162,13 +162,29 @@ async function writeChanges(){
   await job(async()=>{
     for(const [i,n] of todo.entries()){
       say('Writing patch '+(n+1)+' ('+(i+1)+' of '+todo.length+')...');
+      const now=await fetchPatch(n);
+      if(!now)return say('No answer for patch '+(n+1)+'. Nothing was written to it.');
+      if(!same(now,pedal[n])){pedal[n]=now;remember();return say('Patch '+(n+1)+' on the pedal is different from the list, so it was not overwritten. Read the patches again to see it.')}
       await sendPatch(slots[n],n,0x01);await sleep(300);
       const back=await fetchPatch(n);
       if(!back||!same(back,slots[n]))return say('Patch '+(n+1)+' did not read back as written. Stopped. Press a button on the pedal and read the patches again. Your backup file has the old version.');
-      pedal[n]=back;
+      pedal[n]=back;remember();
     }
     say(todo.length+' patch(es) written and checked.');
   });
+}
+
+// ---- remembered list (this browser only) ----
+function remember(){
+  try{localStorage.setItem('magicstomp',JSON.stringify({date:new Date().toLocaleString(),pedal}))}catch(e){}
+}
+function recall(){
+  try{
+    const c=JSON.parse(localStorage.getItem('magicstomp'));
+    if(!c||!c.pedal.some(Boolean))return;
+    pedal=c.pedal.map(copy);slots=c.pedal.map(copy);render();
+    say('Showing the list read on '+c.date+'. Connect to edit. Read again if you changed patches on the pedal itself.');
+  }catch(e){}
 }
 
 // ---- files ----
@@ -380,4 +396,5 @@ $('closefile').onclick=()=>{file=null;render()};
 $('csv').onclick=()=>save('\ufeffNumber,Name,Effect type\r\n'+slots.flatMap((p,n)=>p?[(n+1)+',"'+nameOf(p).replace(/"/g,'""').replace(/^[=+@-]/,"'$&")+'","'+typeOf(p)+'"']:[]).join('\r\n'),'magicstomp-patches.csv');
 $('print').onclick=()=>window.print();
 $('search').oninput=$('type').onchange=render;
+recall();
 </script></body></html>
