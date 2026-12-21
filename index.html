@@ -39,7 +39,6 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .tagged{outline:2px solid #fff;outline-offset:2px;border-radius:8px;background:#0006}
 .board{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch;justify-content:center}
 .stomp{display:flex;flex-direction:column;gap:10px;width:200px;padding:12px;border-radius:14px;color:#fff;background:linear-gradient(160deg,hsl(var(--h) 45% 38%),hsl(var(--h) 50% 20%));border:1px solid hsl(var(--h) 45% 55%);box-shadow:0 8px 20px #0008}
-.stomp.wide{width:370px}
 .stomp.pitch{width:100%;box-sizing:border-box}.stomp p{margin:0;text-align:center;font-size:12px}
 .voices{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px}.voice{background:#0003;border-radius:10px;padding:8px}
 .voice h4{margin:0 0 6px;text-align:center;font-size:12px;text-transform:uppercase;letter-spacing:1px}
@@ -69,11 +68,20 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .stomp.gray{background:linear-gradient(160deg,#7b7d84,#41434a);border-color:#a4a6ad}.stomp h3{margin:0;text-align:center;font-size:13px;text-transform:uppercase;letter-spacing:2px}
 .stomp .knobs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px}.stomp .knob output{color:#fff}
 .stomp .param{display:block;font-size:12px}.stomp .param output{display:none}
-.stomp.rack{width:100%;box-sizing:border-box;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 20px;padding:10px 34px;border-radius:4px;position:relative}
-.rack::before,.rack::after{content:'';position:absolute;top:0;bottom:0;width:22px;background:radial-gradient(circle,#3a3b40 0 3px,#8d8e92 4px 5px,#0000 6px) center 6px/22px 16px no-repeat,radial-gradient(circle,#3a3b40 0 3px,#8d8e92 4px 5px,#0000 6px) center calc(100% - 6px)/22px 16px no-repeat,#0000000f}
-.rack::before{left:0;border-right:1px solid #0003}.rack::after{right:0;border-left:1px solid #0003}
-.stomp.rack h3{width:6em;text-align:left}.stomp.rack .knobs{flex:1}
-@media(max-width:600px){.stomp.rack h3{width:100%;text-align:center}}
+.stomp{width:100%;box-sizing:border-box;border-radius:4px;padding:10px 34px;position:relative}
+.stomp::before,.stomp::after{content:'';position:absolute;top:0;bottom:0;width:22px;background:radial-gradient(circle,#3a3b40 0 3px,#8d8e92 4px 5px,#0000 6px) center 6px/22px 16px no-repeat,radial-gradient(circle,#3a3b40 0 3px,#8d8e92 4px 5px,#0000 6px) center calc(100% - 6px)/22px 16px no-repeat,#0000001f}
+.stomp::before{left:0;border-right:1px solid #0003}.stomp::after{right:0;border-left:1px solid #0003}
+.stomp.flat{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 20px}
+.flat h3{width:8em}.stomp.flat h3{text-align:left}.flat .knobs{flex:1;min-width:200px}.flat>.chart{order:-1;width:100%;max-width:520px}
+/* LCD screen on the left of a rack unit; it stays in view while scrolling a tall unit */
+.stomp.lcdunit{display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:16px;align-items:start}
+.lcd{position:sticky;top:8px;display:flex;flex-direction:column;gap:8px;align-self:start}.stomp.lcdunit h3{text-align:left;width:auto}
+.body{display:flex;flex-direction:column;gap:10px;justify-content:center;min-width:0;align-self:center}
+.lcd .chart{background:#06201a;border:5px solid #08090a;border-radius:6px;box-shadow:inset 0 0 24px #35ffb022,0 0 0 1px #ffffff30}
+.lcd .chart line{stroke:#7dffc022}.lcd .chart path{stroke:#6dffb4}.lcd .chart .base{stroke:#7dffc055}.lcd .chart .dry{stroke:#e8fff4}
+.lcd .chart text,.lcd .chart p{color:#8fe0b8;fill:#8fe0b8;margin:4px 0 0}.lcd svg[viewBox="0 0 590 300"] text{font-size:16px}
+@media(max-width:700px){.stomp.lcdunit{grid-template-columns:minmax(0,1fr)}.lcd{position:static}}
+@media(max-width:600px){.stomp.flat h3{width:100%;text-align:center}}
 .grille{flex-direction:column;gap:12px;height:auto;min-height:150px;padding:14px}
 .cones{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
 .cones b{width:96px;height:96px;border-radius:50%;opacity:.75;background:radial-gradient(circle,#55565e 0 12%,#17181c 14% 34%,#2b2c33 36%,#121317 62%,#4a4b53 64% 68%,#0c0c0e 70%)}
@@ -81,7 +89,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v31</small></h1>
+<h1>Magicstomp Manager <small>v33</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -455,16 +463,21 @@ function picture(p,title,pars){
   redraws.push(draw);draw();
   return [box];
 }
+// a rack unit; if it has a chart, that sits on the left as the unit's LCD screen
+function unit(cls,title,screen,...body){
+  const h=el('h3',{textContent:title});
+  return screen.length?el('div',{className:cls+' lcdunit'},el('div',{className:'lcd'},h,...screen),el('div',{className:'body'},...body))
+    :el('div',{className:cls},h,...body);
+}
 function stomp(p,title,pars){
   title=title||typeOf(p); // single-effect patches have no group name
   let hue=0;for(const ch of title)hue=(hue*31+ch.charCodeAt(0))%360;
   const knobs=pars.filter(x=>!isList(x));
-  const box=el('div',{className:pars.length>6?'stomp wide':'stomp'},el('h3',{textContent:title||'Effect'}),...picture(p,title,pars),
+  const box=unit('stomp flat',title||'Effect',picture(p,title,pars),
     el('div',{className:'knobs'},...knobs.map(x=>knob(p,x))),...pars.filter(isList).map(x=>control(p,x)));
   box.style.setProperty('--h',hue);
   const colour=[['noise gate','white'],['compressor','red'],['chorus','blue'],['delay','green'],['reverb','gray']].find(c=>title.toLowerCase().includes(c[0]));
   if(colour)box.className+=' '+colour[1];
-  if(/noise gate/i.test(title))box.className='stomp white rack'; // drawn as a 19-inch rack unit
   return box;
 }
 function pitch(p,pars){
@@ -485,10 +498,10 @@ function response(type,f0,q,f){
 }
 function filterChart(p,groups){
   const box=el('div',{className:'chart'}),sections=[...groups];
-  const x=f=>40+Math.log(f/20)/Math.log(1000)*540,y=db=>10+(18-Math.max(-42,Math.min(18,db)))*2.5;
+  const x=f=>40+Math.log(f/20)/Math.log(1000)*540,y=db=>10+(18-Math.max(-42,Math.min(18,db)))*4.5;
   const draw=()=>{
     let out='';
-    for(const f of [20,100,1000,10000,20000])out+='<line x1="'+x(f)+'" x2="'+x(f)+'" y1="10" y2="160"/><text x="'+x(f)+'" y="174">'+(f<1000?f:f/1000+'k')+'</text>';
+    for(const f of [20,100,1000,10000,20000])out+='<line x1="'+x(f)+'" x2="'+x(f)+'" y1="10" y2="280"/><text x="'+x(f)+'" y="294">'+(f<1000?f:f/1000+'k')+'</text>';
     for(const db of [12,0,-12,-24,-36])out+='<line x1="40" x2="580" y1="'+y(db)+'" y2="'+y(db)+'"/><text x="20" y="'+(y(db)+3)+'">'+db+'</text>';
     const filters=[];
     for(const [g,pars] of sections){
@@ -505,7 +518,7 @@ function filterChart(p,groups){
       d+=(i?'L':'M')+x(f).toFixed(1)+' '+y(20*Math.log10(Math.hypot(re,im))).toFixed(1);
     }
     if(filters.length)out+='<path d="'+d+'"/>';
-    box.innerHTML='<svg viewBox="0 0 590 180" role="img" aria-label="Approximate combined frequency response of the three filters">'+out+'</svg>'
+    box.innerHTML='<svg viewBox="0 0 590 300" role="img" aria-label="Approximate combined frequency response of the three filters">'+out+'</svg>'
       +'<p>The three filters added together: approximate shape in dB over Hz, not measured</p>';
   };
   redraws.push(draw);draw();
@@ -514,7 +527,7 @@ function filterChart(p,groups){
 function multiFilter(p,groups){
   const sections=[...groups].map(([g,pars])=>el('div',{className:'voice'},el('h4',{textContent:g||'Settings'}),
     el('div',{className:'knobs'},...pars.filter(x=>!isList(x)).map(x=>knob(p,x))),...pars.filter(isList).map(x=>control(p,x))));
-  const box=el('div',{className:'stomp pitch'},el('h3',{textContent:typeOf(p)}),filterChart(p,groups),el('div',{className:'voices filters'},...sections));
+  const box=unit('stomp pitch',typeOf(p),[filterChart(p,groups)],el('div',{className:'voices filters'},...sections));
   box.style.setProperty('--h',275);
   return box;
 }
@@ -527,7 +540,7 @@ function toned(p,title,pars){
   // Freq, Depth and EQ Q first, then anything else
   const rank=x=>{const i=['Freq','Depth','EQ Q(?)','EQ Q'].indexOf(x[3]);return i<0?9:i};
   const top=rest.filter(x=>!isList(x)).sort((a,b)=>rank(a)-rank(b));
-  const box=el('div',{className:'stomp pitch'},el('h3',{textContent:title||typeOf(p)}),...picture(p,title||typeOf(p),pars),
+  const box=unit('stomp pitch',title||typeOf(p),picture(p,title||typeOf(p),pars),
     el('div',{className:'knobs'},...top.map(x=>knob(p,x)),...rest.filter(isWave).map(x=>control(p,x))),...rest.filter(x=>isList(x)&&!isWave(x)).map(x=>control(p,x)),
     el('div',{className:'voices filters bands'},...found.map(([name,list])=>el('div',{className:'voice'},el('h4',{textContent:name}),
       el('div',{className:'knobs'},...list.map(x=>knob(p,x)))))));
@@ -611,10 +624,10 @@ function driveUnit(p,title,pars){
   const eqs=[['Pre EQ ',3,'#45e0ff','Before drive'],['EQ ',4,'#ffd93d','After drive']];
   const bands=(pre,count)=>[...Array(count).keys()].map(i=>['Freq','Gain','Q'].map(k=>find(pre+(i+1)+' '+k)));
   const chart=el('div',{className:'chart'});
-  const x=f=>40+Math.log(f/20)/Math.log(1000)*540,y=db=>85-Math.max(-24,Math.min(24,db))*3;
+  const x=f=>40+Math.log(f/20)/Math.log(1000)*540,y=db=>145-Math.max(-24,Math.min(24,db))*5.5;
   const draw=()=>{
     let out='';
-    for(const f of [20,100,1000,10000,20000])out+='<line x1="'+x(f)+'" x2="'+x(f)+'" y1="10" y2="160"/><text x="'+x(f)+'" y="174">'+(f<1000?f:f/1000+'k')+'</text>';
+    for(const f of [20,100,1000,10000,20000])out+='<line x1="'+x(f)+'" x2="'+x(f)+'" y1="10" y2="280"/><text x="'+x(f)+'" y="294">'+(f<1000?f:f/1000+'k')+'</text>';
     for(const db of [24,12,0,-12,-24])out+='<line x1="40" x2="580" y1="'+y(db)+'" y2="'+y(db)+'"/><text x="20" y="'+(y(db)+3)+'">'+db+'</text>';
     for(const [pre,count,colour] of eqs){
       let d='';
@@ -628,7 +641,7 @@ function driveUnit(p,title,pars){
       }
       out+='<path style="fill:none;stroke:'+colour+';stroke-width:2" d="'+d+'"/>';
     }
-    chart.innerHTML='<svg viewBox="0 0 590 180" role="img" aria-label="Approximate equaliser curves">'+out+'</svg><p><span style="color:#45e0ff">EQ before drive</span> · <span style="color:#ffd93d">EQ after drive</span> (approximate band shapes in dB over Hz, levels not included)</p>';
+    chart.innerHTML='<svg viewBox="0 0 590 300" role="img" aria-label="Approximate equaliser curves">'+out+'</svg><p><span style="color:#45e0ff">EQ before drive</span> · <span style="color:#ffd93d">EQ after drive</span> (approximate band shapes in dB over Hz, levels not included)</p>';
   };
   redraws.push(draw);draw();
   const row=list=>el('div',{className:'knobs'},...list.map(x=>knob(p,x)));
@@ -647,7 +660,7 @@ function driveUnit(p,title,pars){
   };
   const used=new Set([level,...eqs.flatMap(([pre,count])=>bands(pre,count).flat())]);
   const main=pars.filter(x=>!used.has(x));
-  const box=el('div',{className:'stomp pitch drive'},el('h3',{textContent:title||'Drive'}),chart,
+  const box=unit('stomp pitch drive',title||'Drive',[chart],
     eqSection(eqs[0],level),
     fold('Drive',...main.filter(isList).map(x=>control(p,x)),row(main.filter(x=>!isList(x)))),
     eqSection(eqs[1]));
