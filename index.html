@@ -92,6 +92,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
  background:linear-gradient(#d6d8de,#6b6d74) left/46px 100% no-repeat,linear-gradient(#d6d8de,#6b6d74) right/46px 100% no-repeat;border-radius:4px}
 .amp .panel{background:linear-gradient(#ffffff22,#0003),var(--panel,#26272c)}
 .amp .grille{background-color:var(--cloth,#111114)}
+.amp.woven .grille{background:var(--weave),var(--cloth,#111114)}
 .amp.light .panel,.amp.light .panel .knob output{color:#141416}.amp.light .panel select{color:#f2f2f6}.amp.light .panel button.dot:not(.on){border-color:#000a}.amp.light .tagged{outline-color:#141416;background:#0002}
 @media(max-width:600px){.stomp.flat h3{width:100%;text-align:center}}
 .grille{flex-direction:column;gap:12px;height:auto;min-height:150px;padding:14px}
@@ -101,7 +102,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v35</small></h1>
+<h1>Magicstomp Manager <small>v36</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -427,12 +428,27 @@ const LOOKS={
   'Crunch 1':['#1e1b1a','#8c2f2a',0,'#3b2a1c','#e6dcc0'],'Crunch 2':['#14352f','#1b1c20',0,'#4b4436','#d8c48a'],
   'Clean 1':['#1b1b1d','#c6c9ce',1,'#46525e','#e3e6ea'],'Clean 2':['#151517','#141416',0,'#6d6f75','#d9d9de'],
   'Heavy 1':['#111112','#2a1214',0,'#0c0c0e','#c22f2a'],'Heavy 2':['#111112','#101820',0,'#0c0c0e','#2f7fc2']};
+// speaker cloth weave per amp type
+const line=(angle,gap,width,colour)=>'repeating-linear-gradient('+angle+'deg,#0000 0 '+gap+'px,'+colour+' '+gap+'px '+(gap+width)+'px)';
+const WEAVES={
+  'Lead 1':'repeating-conic-gradient(#ffffff2e 0 25%,#0000 0 50%) 0 0/6px 6px,'+line(0,2,1,'#000a'), // salt and pepper basket
+  'Lead 2':line(90,2,1,'#ffffff14')+','+line(0,2,1,'#000c'), // tight black weave
+  'Drive 1':line(0,3,2,'#e9c98a33')+','+line(90,9,3,'#0004'), // coarse tweed-era cloth, level threads
+  'Drive 2':line(90,3,2,'#f0c9a02e')+','+line(0,5,2,'#0005'), // upright threads
+  'Crunch 1':line(45,11,2,'#d9b36a70')+','+line(-45,11,2,'#d9b36a70')+','+line(0,2,1,'#0006'), // diamonds
+  'Crunch 2':line(0,4,3,'#d8c48a40')+','+line(90,4,1,'#0006'), // wide ribs
+  'Clean 1':line(0,5,1,'#8fd0ff88')+','+line(0,3,1,'#ffffff55')+','+line(90,2,1,'#0005'), // sparkle with blue threads
+  'Clean 2':line(90,4,1,'#ffffff80')+','+line(0,2,1,'#0006')+','+line(45,6,1,'#ffffff30'), // silver sparkle
+  'Heavy 1':'radial-gradient(circle,#000 0 3px,#55575e 3.5px 4px,#0000 4.5px) 0 0/10px 10px', // steel mesh
+  'Heavy 2':'radial-gradient(circle,#000 0 3px,#55575e 3.5px 4px,#0000 4.5px) 0 0/10px 10px'};
 function amp(p,title,pars){
   const typePar=pars.find(x=>x[3]==='Amp Type');
-  const look=typePar&&LOOKS[(options(PARAMS.tables[typePar[4]]).find(x=>x[0]===get(p,typePar[0],typePar[1]))||[])[1]];
+  const typeName=typePar&&(options(PARAMS.tables[typePar[4]]).find(x=>x[0]===get(p,typePar[0],typePar[1]))||[])[1];
+  const look=LOOKS[typeName];
   const box=el('div',{className:look&&look[2]?'amp light':'amp'},
     el('div',{className:'panel'},el('div',{className:'selects'},...pars.filter(isList).map(x=>control(p,x))),...pars.filter(x=>!isList(x)).map(x=>knob(p,x))),
     cabinet(p,pars));
+  if(WEAVES[typeName]){box.className+=' woven';box.style.setProperty('--weave',WEAVES[typeName])}
   if(look)['cover','panel',null,'cloth','pipe'].forEach((n,k)=>{if(n)box.style.setProperty('--'+n,look[k])});
   return box;
 }
