@@ -43,6 +43,8 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .stomp.pitch{width:100%;box-sizing:border-box}.stomp p{margin:0;text-align:center;font-size:12px}
 .voices{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px}.voice{background:#0003;border-radius:10px;padding:8px}
 .voice h4{margin:0 0 6px;text-align:center;font-size:12px;text-transform:uppercase;letter-spacing:1px}
+.filters{grid-template-columns:repeat(3,1fr)}.filters .voice:first-child{grid-column:1/-1}
+@media (max-width:700px){.filters{grid-template-columns:1fr}}
 .stomp.white{color:#17171a;background:linear-gradient(160deg,#f4f4f2,#c9c9c6);border-color:#fff}.stomp.white .knob output{color:#17171a}
 .stomp.white .tagged{outline-color:#17171a;background:#0002}
 .stomp.red{background:linear-gradient(160deg,#c03a32,#6e1a17);border-color:#e0665e}
@@ -61,7 +63,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v19</small></h1>
+<h1>Magicstomp Manager <small>v20</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -336,7 +338,7 @@ function knob(p,[o,l,,label,ti]){
   input.oninput=()=>{const i=+input.value;set(p,o,l,all[i][0]);out.textContent=all[i][1];turn();live(o,l);touched()};
   input.setAttribute('aria-label',label);turn();
   dial.onwheel=e=>{e.preventDefault();input.value=+input.value+(e.deltaY<0?1:-1);input.oninput()};
-  return mark(el('div',{className:'knob'},el('div',{textContent:label}),dial,out),o);
+  return mark(el('div',{className:'knob'},el('div',{textContent:label.replace('Freqency','Frequency')}),dial,out),o);
 }
 function amp(p,title,pars){
   return el('div',{className:'amp'},
@@ -368,6 +370,14 @@ function pitch(p,pars){
     :[el('div',{className:'knobs'},...pars.map(x=>knob(p,x)))];
   return el('div',{className:'stomp red pitch'},el('h3',{textContent:typeOf(p)}),...body,
     el('p',{textContent:'Mode 1 to 10 sets the pitch shift precision.'}),el('footer',{},el('i'),el('b')));
+}
+// one pedal with a section per filter
+function multiFilter(p,groups){
+  const sections=[...groups].map(([g,pars])=>el('div',{className:'voice'},el('h4',{textContent:g||'Settings'}),
+    el('div',{className:'knobs'},...pars.filter(x=>!isList(x)).map(x=>knob(p,x))),...pars.filter(isList).map(x=>control(p,x))));
+  const box=el('div',{className:'stomp pitch'},el('h3',{textContent:typeOf(p)}),el('div',{className:'voices filters'},...sections),el('footer',{},el('i'),el('b')));
+  box.style.setProperty('--h',275);
+  return box;
 }
 function cabinet(p,pars){
   const chosen=name=>{const par=pars.find(x=>x[3]===name);if(!par)return '';
@@ -447,12 +457,13 @@ function drawEditor(){
   const top=[],board=el('div',{className:'board'}),common=groups.get('Patch Common Parameters');
   tags=new Map();
   if(common){groups.delete('Patch Common Parameters');top.push(assignments(p,common,PARAMS.types[p.common[1]]))}
+  if(p.common[1]===45){board.append(multiFilter(p,groups));groups.clear()}
   for(const [g,pars] of groups){
     if(/^(Amp|Distortion)$/.test(g))top.push(amp(p,g,pars));
     else board.append(p.common[1]===24||p.common[1]===25?pitch(p,pars):stomp(p,g,pars));
   }
   $('edbody').replaceChildren(...top,board);
-  if(!groups.size)$('edbody').replaceChildren(el('p',{textContent:'No settings available for this effect type.'}));
+  if(!(PARAMS.types[p.common[1]]||[]).length)$('edbody').replaceChildren(el('p',{textContent:'No settings available for this effect type.'}));
 }
 async function audition(){
   const n=editing;
