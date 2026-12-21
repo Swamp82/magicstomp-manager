@@ -11,7 +11,7 @@ progress{width:100%;accent-color:#8f6bff}
 table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid #2b2937}
 td:first-child{color:#a7a2b8;width:3em}
 </style></head><body>
-<h1>Magicstomp Backup</h1>
+<h1>Magicstomp Backup <small>v6</small></h1>
 <p>Reads the 99 user patches and saves them to a file. It does not write anything to the pedal's memory.</p>
 <div class="bar">
 <button id="connect" class="main">1. Connect</button>
@@ -103,10 +103,15 @@ function resume(n){
 $('retry').onclick=()=>resume(failed);
 $('skip').onclick=()=>resume(failed+1);
 function fill(sel,ports){
-  const list=[...ports.values()],old=sel.value;
+  const list=[...ports.values()],old=sel.value,key=JSON.stringify(list.map(p=>[p.id,p.name]));
+  if(sel.key===key)return list.length;
+  const oldName=sel.oldName;sel.key=key;
   sel.replaceChildren(...list.map(p=>new Option(p.name,p.id)));
   const hit=list.find(p=>/magicstomp|ub9/i.test(p.name));
-  if(list.some(p=>p.id===old))sel.value=old;else if(hit)sel.value=hit.id;
+  const keep=list.find(p=>p.id===old)||list.find(p=>p.name===oldName);
+  if(keep||hit)sel.value=(keep||hit).id;
+  const chosen=list.find(p=>p.id===sel.value);if(chosen)sel.oldName=chosen.name;
+  sel.onchange=()=>{const c=list.find(p=>p.id===sel.value);if(c)sel.oldName=c.name};
   return list.length;
 }
 $('connect').onclick=async()=>{
