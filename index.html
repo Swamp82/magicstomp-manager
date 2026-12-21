@@ -103,10 +103,10 @@ function resume(n){
 $('retry').onclick=()=>resume(failed);
 $('skip').onclick=()=>resume(failed+1);
 function fill(sel,ports){
-  const list=[...ports.values()];
+  const list=[...ports.values()],old=sel.value;
   sel.replaceChildren(...list.map(p=>new Option(p.name,p.id)));
-  const hit=list.find(p=>/magicstomp|ub99/i.test(p.name));
-  if(hit)sel.value=hit.id;
+  const hit=list.find(p=>/magicstomp|ub9/i.test(p.name));
+  if(list.some(p=>p.id===old))sel.value=old;else if(hit)sel.value=hit.id;
   return list.length;
 }
 $('connect').onclick=async()=>{
