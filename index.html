@@ -45,10 +45,12 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .voice h4{margin:0 0 6px;text-align:center;font-size:12px;text-transform:uppercase;letter-spacing:1px}
 .filters{grid-template-columns:repeat(3,1fr)}.filters .voice:first-child{grid-column:1/-1}
 @media (max-width:700px){.filters{grid-template-columns:1fr}}
-.waves{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
-.waves button{padding:4px;width:54px;background:#111318;color:#fff;font-size:10px;line-height:1.3}
-.waves button[aria-pressed=true]{border-color:#ff8a2a;background:#3a2410;color:#ffb070}
-.waves svg{display:block;width:40px;height:22px;margin:0 auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.knob.wide{width:150px}.rotary{position:relative;width:150px;height:92px}
+.rotary button.selector{position:absolute;left:50px;top:33px;width:50px;height:50px;padding:0;border-radius:50%;border:1px solid #45464d;background:radial-gradient(circle at 35% 30%,#55565e,#141519 70%);box-shadow:0 4px 8px #000a}
+.selector i{position:absolute;inset:0}.selector i::after{content:"";position:absolute;left:calc(50% - 1.5px);top:4px;width:3px;height:14px;border-radius:2px;background:#fff}
+.rotary button.shape{position:absolute;transform:translate(-50%,-50%);padding:1px 3px;min-width:30px;border-radius:6px;background:#111318;color:#fff;font-size:9px}
+.rotary button.shape[aria-pressed=true]{border-color:#ff8a2a;background:#3a2410;color:#ffb070}
+.shape svg{display:block;width:26px;height:16px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linejoin:round}
 .switch{display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}
 .switch input{appearance:none;width:40px!important;height:20px;margin:0;padding:0!important;border-radius:10px;background:#111318;border:1px solid #888;position:relative;cursor:pointer}
 .switch input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#ddd;transition:left .12s}
@@ -74,7 +76,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v23</small></h1>
+<h1>Magicstomp Manager <small>v24</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -329,18 +331,32 @@ function touched(){
 }
 const SHAPES={'Sine':'M2 12C7-1 15-1 20 12S33 25 38 12','Triangle':'M2 12L11 3L29 21L38 12','Square':'M2 20V4H20V20H38V4',
   'Saw Up':'M2 20L20 4V20L38 4V20','Saw Down':'M2 4L20 20V4L38 20V4'};
-// waveforms are drawn as their shape
+// waveforms: a rotary selector with each shape placed around the dial
 function waves(p,o,l,label,all){
-  const row=el('div',{className:'waves',role:'group'});
-  const buttons=all.map(([v,name])=>{
+  const angle=i=>all.length<2?0:-70+140*i/(all.length-1);
+  const at=()=>all.findIndex(x=>x[0]===get(p,o,l));
+  const pointer=el('i'),row=el('div',{className:'rotary',role:'group'});
+  const choose=i=>{set(p,o,l,all[i][0]);live(o,l);touched();press()};
+  const dial=el('button',{type:'button',className:'selector',title:'Next shape',onclick:()=>choose((at()+1)%all.length)},pointer);
+  dial.setAttribute('aria-label',label+': next shape');
+  const name=el('output',{});
+  const buttons=all.map(([v,text],i)=>{
     const icon=el('span',{});
-    if(SHAPES[name])icon.innerHTML='<svg viewBox="0 0 40 24" aria-hidden="true"><path d="'+SHAPES[name]+'"/></svg>';
-    const b=el('button',{type:'button',onclick:()=>{set(p,o,l,v);live(o,l);touched();press()}},icon,name);
+    if(SHAPES[text])icon.innerHTML='<svg viewBox="0 0 40 24" aria-hidden="true"><path d="'+SHAPES[text]+'"/></svg>';
+    const b=el('button',{type:'button',className:'shape',title:text,onclick:()=>choose(i)},icon,SHAPES[text]?'':text);
+    b.setAttribute('aria-label',text);
+    const rad=angle(i)*Math.PI/180;
+    b.style.left=(75+56*Math.sin(rad))+'px';b.style.top=(58-44*Math.cos(rad))+'px';
     return b;
   });
-  const press=()=>buttons.forEach((b,i)=>b.setAttribute('aria-pressed',all[i][0]===get(p,o,l)));
-  press();row.setAttribute('aria-label',label);row.append(...buttons);
-  return mark(el('div',{className:'param'},el('span',{textContent:label}),row),o);
+  const press=()=>{
+    const i=at();
+    buttons.forEach((b,n)=>b.setAttribute('aria-pressed',n===i));
+    pointer.style.transform='rotate('+angle(Math.max(i,0))+'deg)';
+    name.textContent=i<0?'(value '+get(p,o,l)+')':all[i][1];
+  };
+  press();row.setAttribute('aria-label',label);row.append(dial,...buttons);
+  return mark(el('div',{className:'knob wide'},el('div',{textContent:label}),row,name),o);
 }
 // settings with only two values are a switch
 function toggle(p,o,l,label,all){
@@ -449,6 +465,7 @@ function multiFilter(p,groups){
 }
 // pedals with a tone section: main settings on top, then each frequency with its gain
 const BANDS=[['LSH','Low shelf'],['EQ','Mid EQ'],['HSH','High shelf']];
+const isWave=par=>options(PARAMS.tables[par[4]]).some(x=>x[1] in SHAPES);
 function toned(p,title,pars){
   const found=BANDS.map(([tag,name])=>[name,['Freq','Gain'].map(end=>pars.find(x=>x[3]===tag+' '+end)).filter(Boolean)]).filter(b=>b[1].length);
   const used=found.flatMap(b=>b[1]),rest=pars.filter(x=>!used.includes(x));
@@ -456,7 +473,7 @@ function toned(p,title,pars){
   const rank=x=>{const i=['Freq','Depth','EQ Q(?)','EQ Q'].indexOf(x[3]);return i<0?9:i};
   const top=rest.filter(x=>!isList(x)).sort((a,b)=>rank(a)-rank(b));
   const box=el('div',{className:'stomp pitch'},el('h3',{textContent:title||typeOf(p)}),
-    el('div',{className:'knobs'},...top.map(x=>knob(p,x))),...rest.filter(isList).map(x=>control(p,x)),
+    el('div',{className:'knobs'},...top.map(x=>knob(p,x)),...rest.filter(isWave).map(x=>control(p,x))),...rest.filter(x=>isList(x)&&!isWave(x)).map(x=>control(p,x)),
     el('div',{className:'voices filters bands'},...found.map(([name,list])=>el('div',{className:'voice'},el('h4',{textContent:name}),
       el('div',{className:'knobs'},...list.map(x=>knob(p,x)))))),
     el('footer',{},el('i'),el('b')));
