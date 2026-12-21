@@ -15,9 +15,20 @@ tr.changed{background:#2d2645}
 #editor{border:1px solid #423d55;border-radius:12px;padding:4px 16px 12px;margin:12px 0}#editor[hidden]{display:none}
 fieldset{border:1px solid #2b2937;border-radius:8px;margin:10px 0}legend{color:#b9a2ff}
 .param{display:grid;grid-template-columns:11em 1fr 7em;gap:10px;align-items:center}.param input,.param select{width:100%;padding:2px 6px}input[type=range]{accent-color:#8f6bff;border:0;background:none}
+.amp{margin:12px 0;padding:14px;border-radius:14px;background:#0c0c0e;border:1px solid #3a3a40;box-shadow:0 10px 30px #0008,inset 0 0 0 4px #17171a}
+.panel{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;padding:12px 8px;border-radius:8px;background:linear-gradient(#34353a,#1b1c20);border-top:2px solid #6a6c74}
+.selects{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;width:100%}.selects label{font-size:12px;text-transform:uppercase;letter-spacing:1px}.selects select{display:block}.selects .param{display:block;width:13em}.selects output{display:none}
+.knob{width:78px;text-align:center;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+.dial{position:relative;width:62px;height:62px;margin:4px auto;border-radius:50%;background:conic-gradient(from 225deg,#ff8a2a calc(var(--p)*270deg),#45464d 0 270deg,transparent 0)}
+.dial::before{content:"";position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#55565e,#141519 70%);box-shadow:0 4px 8px #000a}
+.dial i{position:absolute;inset:6px;transform:rotate(calc(var(--p)*270deg - 135deg))}.dial i::after{content:"";position:absolute;left:calc(50% - 1.5px);top:4px;width:3px;height:14px;border-radius:2px;background:#fff}
+.dial input{position:absolute;inset:0;width:62px;height:62px;margin:0;padding:0;opacity:0;writing-mode:vertical-lr;direction:rtl;cursor:ns-resize;touch-action:none}
+.dial:focus-within{outline:2px solid #ff8a2a;outline-offset:2px}.knob output{color:#ffb070}
+.grille{height:150px;margin-top:10px;border-radius:8px;border:3px solid #2a2a2f;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#0000 0 3px,#ffffff12 3px 4px),repeating-linear-gradient(-45deg,#0000 0 3px,#ffffff12 3px 4px),#111114}
+.grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v9</small></h1>
+<h1>Magicstomp Manager <small>v10</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -235,15 +246,16 @@ async function live(o,l){
   }
   sending=false;
 }
+function touched(){
+  const n=changed().length;
+  $('pending').textContent=n?n+' patch(es) changed, not yet written':'';
+  $('write').disabled=$('undo').disabled=!midi||!n;
+}
 function control(p,[o,l,,label,ti]){
   const all=options(PARAMS.tables[ti]).filter(x=>x[1]!==''),cur=get(p,o,l);
   let at=all.findIndex(x=>x[0]===cur);
   const out=el('output',{textContent:at<0?'(value '+cur+')':all[at][1]});
-  const pick=i=>{
-    set(p,o,l,all[i][0]);out.textContent=all[i][1];live(o,l);
-    $('pending').textContent=changed().length?changed().length+' patch(es) changed, not yet written':'';
-    $('write').disabled=$('undo').disabled=!midi||!changed().length;
-  };
+  const pick=i=>{set(p,o,l,all[i][0]);out.textContent=all[i][1];live(o,l);touched()};
   let input;
   if(all.length<=40){
     input=el('select',{onchange:e=>pick(+e.target.value)},...all.map((x,i)=>el('option',{value:i,textContent:x[1]})));
@@ -252,14 +264,30 @@ function control(p,[o,l,,label,ti]){
   input.setAttribute('aria-label',label);
   return el('label',{className:'param'},el('span',{textContent:label}),input,out);
 }
+function knob(p,[o,l,,label,ti]){
+  const all=options(PARAMS.tables[ti]).filter(x=>x[1]!==''),cur=get(p,o,l),at=all.findIndex(x=>x[0]===cur),last=all.length-1;
+  const out=el('output',{textContent:at<0?'(value '+cur+')':all[at][1]});
+  const input=el('input',{type:'range',min:0,max:last,value:Math.max(at,0),onchange:render});
+  const dial=el('div',{className:'dial'},el('i'),input);
+  const turn=()=>dial.style.setProperty('--p',last?input.value/last:0);
+  input.oninput=()=>{const i=+input.value;set(p,o,l,all[i][0]);out.textContent=all[i][1];turn();live(o,l);touched()};
+  input.setAttribute('aria-label',label);turn();
+  return el('div',{className:'knob'},el('div',{textContent:label}),dial,out);
+}
+function amp(p,title,pars){
+  const isList=par=>options(PARAMS.tables[par[4]]).length<=40;
+  return el('div',{className:'amp'},
+    el('div',{className:'panel'},el('div',{className:'selects'},...pars.filter(isList).map(x=>control(p,x))),...pars.filter(x=>!isList(x)).map(x=>knob(p,x))),
+    el('div',{className:'grille'},el('span',{textContent:'MAGICSTOMP'})));
+}
 function drawEditor(){
   const p=slots[editing],groups=new Map();
   for(const par of PARAMS.types[p.common[1]]||[]){
     if(!groups.has(par[2]))groups.set(par[2],[]);
-    groups.get(par[2]).push(control(p,par));
+    groups.get(par[2]).push(par);
   }
   $('edtitle').textContent=(editing+1)+' '+nameOf(p)+' ('+typeOf(p)+')';
-  $('edbody').replaceChildren(...[...groups].map(([g,rows])=>el('fieldset',{},el('legend',{textContent:g||'Settings'}),...rows)));
+  $('edbody').replaceChildren(...[...groups].map(([g,pars])=>/^(Amp|Distortion)$/.test(g)?amp(p,g,pars):el('fieldset',{},el('legend',{textContent:g||'Settings'}),...pars.map(x=>control(p,x)))));
   if(!groups.size)$('edbody').replaceChildren(el('p',{textContent:'No settings available for this effect type.'}));
 }
 async function audition(){
