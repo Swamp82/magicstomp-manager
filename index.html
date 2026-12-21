@@ -112,14 +112,17 @@ body:has(#work.split){max-width:1560px}
 #work.split{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:start}
 #work.split #side{grid-column:1;grid-row:1;position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}
 #work.split #editor{grid-column:2;grid-row:1;margin:12px 0}
-#work.split .act{display:none}#work.split td,#work.split th{padding:4px}#work.split td input{width:8.5em;cursor:pointer}
+#work.split .act{display:none}
+#work.split tr.tools{display:table-row;cursor:default;background:#6d4bd8}#work.split tr.tools td{padding:0 4px 8px}
+#work.split tr.tools button{margin:0 4px 0 0;background:#22202c}#work.split tr.sel td{border-bottom:0}#work.split td,#work.split th{padding:4px}#work.split td input{width:8.5em;cursor:pointer}
 #work.split td:nth-child(3),#work.split th:nth-child(3){font-size:12px;color:#a7a2b8}
 #work.split tbody tr{cursor:pointer}#work.split tbody tr:hover{background:#ffffff0d}#work.split tbody tr.sel{background:#6d4bd8}#work.split tr.sel td{color:#fff}
 #work.split #search,#work.split #type{width:100%;box-sizing:border-box}
 }
+tr.tools{display:none}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v39</small></h1>
+<h1>Magicstomp Manager <small>v40</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <button id="demo">Demo mode (no pedal)</button>
@@ -306,30 +309,40 @@ function buttons(){
   $('pending').textContent=n?n+' patch(es) changed, not yet written':'';
 }
 function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+// redraw after the list changed; n is the slot the open editor should show
+function show(n){
+  if(editing!==null){editing=n;queue.clear();drawEditor()}
+  render();
+}
 function move(a,b){
   if(b<0||b>=COUNT||!slots[a]||!slots[b]||slots[a].odd||slots[b].odd)return;
-  [slots[a],slots[b]]=[slots[b],slots[a]];closeEditor();render();
+  [slots[a],slots[b]]=[slots[b],slots[a]];show(editing===a?b:editing===b?a:editing);
 }
 function copyTo(n){
   const to=parseInt(prompt('Copy "'+nameOf(slots[n])+'" over which slot (1-99)?'),10)-1;
-  if(to>=0&&to<COUNT){if(!slots[to])return say('Read slot '+(to+1)+' first.');if(slots[to]&&slots[to].odd)return say('Slot '+(to+1)+' has damaged data and is left alone.');slots[to]=copy(slots[n]);closeEditor();render()}
+  if(to>=0&&to<COUNT){if(!slots[to])return say('Read slot '+(to+1)+' first.');if(slots[to]&&slots[to].odd)return say('Slot '+(to+1)+' has damaged data and is left alone.');slots[to]=copy(slots[n]);show(editing)}
 }
 function row(p,n){
   const name=el('input',{value:nameOf(p),maxLength:12,disabled:busy||p.odd,onchange:e=>{setName(p,e.target.value);render()}});
   const btn=(text,title,fn,off)=>el('button',{textContent:text,title,onclick:fn,disabled:busy||off});
-  const act=el('td',{className:'act'},
+  const build=()=>[
     btn('Edit','Change the effect settings',()=>openEditor(n),p.odd),btn('▲','Swap with the slot above',()=>move(n,n-1),!slots[n-1]||p.odd||slots[n-1].odd),btn('▼','Swap with the slot below',()=>move(n,n+1),!slots[n+1]||p.odd||slots[n+1].odd),
     btn('Copy to…','Copy over another slot',()=>copyTo(n),p.odd),
-    btn('Try on pedal','Load into temporary memory without storing',()=>job(async()=>{await sendPatch(p,n,0x03);say('Sent "'+nameOf(p)+'" to the pedal\'s temporary memory. Nothing was stored.')}),!midi||p.odd||!!demo));
-  const f=file&&file[n];
-  if(f&&!same(f,p))act.append(btn('Use file: '+nameOf(f),'Replace with the version in the backup file',()=>{slots[n]=copy(f);closeEditor();render()},f.odd||p.odd));
+    btn('Try on pedal','Load into temporary memory without storing',()=>job(async()=>{await sendPatch(p,n,0x03);say('Sent "'+nameOf(p)+'" to the pedal\'s temporary memory. Nothing was stored.')}),!midi||p.odd||!!demo)];
+  const f=file&&file[n],tools=build();
+  if(f&&!same(f,p))tools.push(btn('Use file: '+nameOf(f),'Replace with the version in the backup file',()=>{slots[n]=copy(f);show(editing)},f.odd||p.odd));
+  const act=el('td',{className:'act'},...tools);
   // with the editor open, clicking anywhere on a row shows that patch
   const choose=e=>{const tag=e.target.tagName;if(busy||p.odd||editing===null||tag==='BUTTON'||tag==='INPUT'&&editing===n)return;openEditor(n)};
-  return el('tr',{className:[pedal[n]&&!same(p,pedal[n])?'changed':'',editing===n?'sel':''].join(' ').trim(),onclick:choose},el('td',{textContent:n+1}),el('td',{},name),el('td',{textContent:typeOf(p)+(p.odd?' (check: wrong size)':'')}),act);
+  const main=el('tr',{className:[pedal[n]&&!same(p,pedal[n])?'changed':'',editing===n?'sel':''].join(' ').trim(),onclick:choose},el('td',{textContent:n+1}),el('td',{},name),el('td',{textContent:typeOf(p)+(p.odd?' (check: wrong size)':'')}),act);
+  if(editing!==n)return [main];
+  const under=build().slice(1); // no Edit button: the patch is already open
+  if(f&&!same(f,p))under.push(btn('Use file: '+nameOf(f),'Replace with the version in the backup file',()=>{slots[n]=copy(f);show(editing)},f.odd||p.odd));
+  return [main,el('tr',{className:'tools'},el('td',{colSpan:4},...under))];
 }
 function render(){
   const q=$('search').value.toLowerCase(),t=$('type').value;
-  $('list').replaceChildren(...slots.flatMap((p,n)=>p&&nameOf(p).toLowerCase().includes(q)&&(!t||typeOf(p)===t)?[row(p,n)]:[]));
+  $('list').replaceChildren(...slots.flatMap((p,n)=>p&&nameOf(p).toLowerCase().includes(q)&&(!t||typeOf(p)===t)?row(p,n):[]));
   const kinds=[...new Set(slots.filter(Boolean).map(typeOf))].sort();
   $('type').replaceChildren(el('option',{value:'',textContent:'All effect types'}),...kinds.map(k=>el('option',{value:k,textContent:k})));
   $('type').value=kinds.includes(t)?t:'';
