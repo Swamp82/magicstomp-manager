@@ -32,6 +32,10 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .pick{display:flex;justify-content:center;gap:4px;margin-top:3px}
 .pick button{width:20px;height:20px;padding:0;border-radius:50%;font-size:11px;line-height:18px;border:1px solid var(--c);background:#17171c;color:#fff}
 .pick button[aria-pressed=true]{background:var(--c);color:#111;font-weight:700}
+.pick button.dot{width:11px;height:11px;border:1px solid #fff8;background:transparent;opacity:.6}.pick button.dot:hover,.pick button.dot:focus-visible{opacity:1}
+.pick button.dot.on{width:17px;height:17px;line-height:15px;border-color:var(--c);background:var(--c);color:#111;font-weight:700;opacity:1;font-size:10px}
+.stomp.white .pick button.dot:not(.on){border-color:#0008}
+.pick button:not(.dot){display:none}.pick.open button:not(.dot){display:inline-block}.pick.open button.dot{display:none}
 .tagged{outline:2px solid #fff;outline-offset:2px;border-radius:8px;background:#0006}
 .board{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch;justify-content:center}
 .stomp{display:flex;flex-direction:column;gap:10px;width:200px;padding:12px;border-radius:14px;color:#fff;background:linear-gradient(160deg,hsl(var(--h) 45% 38%),hsl(var(--h) 50% 20%));border:1px solid hsl(var(--h) 45% 55%);box-shadow:0 8px 20px #0008}
@@ -57,7 +61,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v18</small></h1>
+<h1>Magicstomp Manager <small>v19</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -388,13 +392,21 @@ function assign(n,k){
 function mark(box,o){
   const on=tags.get(o)||[];
   if(on.length)box.className+=' tagged';
-  if(assignable.has(o))box.append(el('div',{className:'pick'},...[1,2,3].map(n=>{
-    const active=on.includes(n),btn=el('button',{type:'button',className:'n'+n,textContent:n,
-      title:active?'Remove from pedal knob '+n:'Control this with pedal knob '+n,
-      onclick:e=>{e.preventDefault();if(!active)assign(n,assignable.get(o));else if(unassigned!==null)assign(n,unassigned)}});
-    btn.setAttribute('aria-pressed',active);
-    return btn;
-  })));
+  if(assignable.has(o)){
+    const choices=[1,2,3].map(n=>{
+      const active=on.includes(n),btn=el('button',{type:'button',className:'n'+n,textContent:n,
+        title:active?'Remove from pedal knob '+n:'Control this with pedal knob '+n,
+        onclick:e=>{e.preventDefault();if(!active)assign(n,assignable.get(o));else if(unassigned!==null)assign(n,unassigned)}});
+      btn.setAttribute('aria-pressed',active);
+      return btn;
+    });
+    // one small circle; the three choices only show after clicking it
+    const wrap=el('div',{className:'pick'});
+    const dot=el('button',{type:'button',className:'dot'+(on.length?' on n'+on[0]:''),textContent:on.join(''),
+      title:'Assign to a pedal knob',onclick:e=>{e.preventDefault();wrap.className=wrap.className==='pick'?'pick open':'pick'}});
+    dot.setAttribute('aria-label',on.length?'Pedal knob '+on.join(' and ')+'. Change':'Assign to a pedal knob');
+    wrap.append(dot,...choices);box.append(wrap);
+  }
   return box;
 }
 function assignments(p,pars,all){
