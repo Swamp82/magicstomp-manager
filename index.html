@@ -36,6 +36,9 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .board{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch;justify-content:center}
 .stomp{display:flex;flex-direction:column;gap:10px;width:200px;padding:12px;border-radius:14px;color:#fff;background:linear-gradient(160deg,hsl(var(--h) 45% 38%),hsl(var(--h) 50% 20%));border:1px solid hsl(var(--h) 45% 55%);box-shadow:0 8px 20px #0008}
 .stomp.wide{width:370px}
+.stomp.pitch{width:100%;box-sizing:border-box}.stomp p{margin:0;text-align:center;font-size:12px}
+.voices{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px}.voice{background:#0003;border-radius:10px;padding:8px}
+.voice h4{margin:0 0 6px;text-align:center;font-size:12px;text-transform:uppercase;letter-spacing:1px}
 .stomp.white{color:#17171a;background:linear-gradient(160deg,#f4f4f2,#c9c9c6);border-color:#fff}.stomp.white .knob output{color:#17171a}
 .stomp.white .tagged{outline-color:#17171a;background:#0002}
 .stomp.red{background:linear-gradient(160deg,#c03a32,#6e1a17);border-color:#e0665e}
@@ -54,7 +57,7 @@ em.tag{display:inline-block;width:19px;height:19px;border-radius:50%;margin-righ
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v17</small></h1>
+<h1>Magicstomp Manager <small>v18</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -353,6 +356,15 @@ function stomp(p,title,pars){
   if(colour)box.className+=' '+colour[1];
   return box;
 }
+function pitch(p,pars){
+  const dual=p.common[1]===25,voice2=[66,67,52,32,69,68],shared=[54,72];
+  const part=(title,list)=>el('div',{className:'voice'},el('h4',{textContent:title}),el('div',{className:'knobs'},...list.map(x=>knob(p,x))));
+  const body=dual?[part('Both voices',pars.filter(x=>shared.includes(x[0]))),
+      el('div',{className:'voices'},part('Voice 1',pars.filter(x=>!shared.includes(x[0])&&!voice2.includes(x[0]))),part('Voice 2',pars.filter(x=>voice2.includes(x[0]))))]
+    :[el('div',{className:'knobs'},...pars.map(x=>knob(p,x)))];
+  return el('div',{className:'stomp red pitch'},el('h3',{textContent:typeOf(p)}),...body,
+    el('p',{textContent:'Mode 1 to 10 sets the pitch shift precision.'}),el('footer',{},el('i'),el('b')));
+}
 function cabinet(p,pars){
   const chosen=name=>{const par=pars.find(x=>x[3]===name);if(!par)return '';
     const hit=options(PARAMS.tables[par[4]]).find(x=>x[0]===get(p,par[0],par[1]));return hit?hit[1]:''};
@@ -368,7 +380,7 @@ function cabinet(p,pars){
 let tags=new Map();
 const knobTarget=k=>k<11?32+2*k:43+k; // order of MagicstompFrenzy's knob tables
 const badge=n=>el('em',{className:'tag n'+n,textContent:n});
-let assignable=new Map(),knobOffsets=[2,4,6]; // setting offset -> value to store in a pedal knob
+let assignable=new Map(),knobOffsets=[2,4,6],unassigned=null; // setting offset -> value to store in a pedal knob
 function assign(n,k){
   const p=slots[editing],o=knobOffsets[n-1];
   set(p,o,2,k);live(o,2);touched();drawEditor();
@@ -379,7 +391,7 @@ function mark(box,o){
   if(assignable.has(o))box.append(el('div',{className:'pick'},...[1,2,3].map(n=>{
     const active=on.includes(n),btn=el('button',{type:'button',className:'n'+n,textContent:n,
       title:active?'Remove from pedal knob '+n:'Control this with pedal knob '+n,
-      onclick:e=>{e.preventDefault();assign(n,active?0:assignable.get(o))}});
+      onclick:e=>{e.preventDefault();if(!active)assign(n,assignable.get(o));else if(unassigned!==null)assign(n,unassigned)}});
     btn.setAttribute('aria-pressed',active);
     return btn;
   })));
@@ -390,7 +402,9 @@ function assignments(p,pars,all){
   return el('div',{className:'assign'},...[...pars].sort((x,y)=>x[0]-y[0]).map((par,i)=>{
     const [o,l,,,ti]=par,k=get(p,o,l),n=i+1;knobOffsets[i]=o;
     const list=options(PARAMS.tables[ti]),groups=new Map();
-    const select=el('select',{onchange:e=>assign(n,+e.target.value)},el('option',{value:0,textContent:'Not assigned'}));
+    const blank=list.find(x=>!x[1]);unassigned=blank?blank[0]:null;
+    const select=el('select',{onchange:e=>assign(n,+e.target.value)});
+    if(blank)select.append(el('option',{value:blank[0],textContent:'Not assigned'}));
     for(const [v,name] of list){
       if(!name)continue;
       const t=all.find(x=>x[0]>=32&&x[0]===knobTarget(v)),g=t?t[2]||'Settings':'Other';
@@ -400,7 +414,7 @@ function assignments(p,pars,all){
     }
     select.append(...groups.values());
     const hit=list.find(x=>x[0]===k),name=hit?hit[1]:'';
-    select.value=name?k:0;select.setAttribute('aria-label','Pedal knob '+n);
+    select.value=name?k:unassigned;select.setAttribute('aria-label','Pedal knob '+n);
     const target=name&&all.find(x=>x[0]>=32&&x[0]===knobTarget(k));
     let text='Turning it does nothing.';
     if(target){
@@ -423,7 +437,7 @@ function drawEditor(){
   if(common){groups.delete('Patch Common Parameters');top.push(assignments(p,common,PARAMS.types[p.common[1]]))}
   for(const [g,pars] of groups){
     if(/^(Amp|Distortion)$/.test(g))top.push(amp(p,g,pars));
-    else board.append(stomp(p,g,pars));
+    else board.append(p.common[1]===24||p.common[1]===25?pitch(p,pars):stomp(p,g,pars));
   }
   $('edbody').replaceChildren(...top,board);
   if(!groups.size)$('edbody').replaceChildren(el('p',{textContent:'No settings available for this effect type.'}));
