@@ -147,3 +147,36 @@ $('install').onclick=async()=>{if(!offer)return;offer.prompt();await offer.userC
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 forget();
+
+// ---- connect dialog at start ----
+const pedalFound=()=>!!midi&&[midi.inputs,midi.outputs].every(ports=>[...ports.values()].some(p=>p.state!=='disconnected'&&/magicstomp|ub9/i.test(p.name)));
+
+// always show whether the pedal is there
+const linkBadge=el('span',{id:'link',role:'status'});
+document.querySelector('h1').append(linkBadge);
+function drawBadge(){
+  const [state,text]=demo?['demo','Demo mode']:pedalFound()?['on','Connected']:['off','Not connected'];
+  if(linkBadge.className!==state){linkBadge.className=state;linkBadge.textContent=text}
+}
+const renderBare=render;
+render=function(){renderBare();drawBadge()};
+drawBadge();
+function connected(){
+  drawBadge();
+  if(!$('welcome').open||!pedalFound())return;
+  $('welcome').close();
+  say('Pedal connected. Press "Read patches" to load them.');
+}
+$('welgo').onclick=async()=>{
+  $('welgo').disabled=true;$('welmsg').textContent='Looking for the pedal…';
+  await $('connect').onclick();
+  $('welgo').disabled=false;
+  if(pedalFound())return connected();
+  if(midi)midi.addEventListener('statechange',connected); // plugged in while the dialog is open
+  $('welmsg').textContent=midi?'No Magicstomp found. Check that it is switched on, the USB cable is in and the Yamaha USB-MIDI driver is installed.':$('status').textContent;
+  $('welgo').textContent='Try again';
+  $('weldemo').hidden=false;
+};
+$('weldemo').onclick=async()=>{$('welcome').close();if(!demo)await $('demo').onclick()};
+$('welskip').onclick=()=>$('welcome').close();
+if($('welcome').showModal)$('welcome').showModal();

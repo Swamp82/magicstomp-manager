@@ -128,9 +128,16 @@ tr.tools{display:none}
 @media print{body.printing-setlist>*:not(#setlist){display:none!important}body.printing-setlist #setlist{display:block;border:0;font-size:22px}body.printing-setlist #setlist h2{color:#000}body.printing-setlist #setrows input::placeholder{color:transparent}
 body.printing-setlist .setpick,body.printing-setlist #setrows .act,body.printing-setlist #setrows em{display:none}
 body.printing-setlist #setrows input,body.printing-setlist #setrows button{border:0;background:none;color:#000;opacity:1;font:inherit;padding:0}}
+#welcome{max-width:420px;width:calc(100% - 32px);box-sizing:border-box;border:1px solid #6d4bd8;border-radius:14px;background:#1b1a24;color:#eee;padding:22px}
+#welcome::backdrop{background:#000b}#welcome h2{margin:0 0 8px;color:#b9a2ff}#welmsg{color:#ffb070}#welmsg:empty{display:none}
+#welskip{background:none;border:0;padding:8px 0 0;text-decoration:underline;color:#a7a2b8}
+#link{display:inline-block;margin-left:12px;padding:3px 12px;border:1px solid currentColor;border-radius:20px;font-size:13px;font-weight:600;vertical-align:middle;color:#a7a2b8}
+#link::before{content:'●';margin-right:6px}#link.on{color:#5fe08a}#link.demo{color:#ffb070}
+@media print{#link{display:none}}
+@media print{#welcome{display:none}}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v44</small></h1>
+<h1>Magicstomp Manager <small>v45</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <button id="demo">Demo mode (no pedal)</button>
@@ -150,12 +157,17 @@ body.printing-setlist #setrows input,body.printing-setlist #setrows button{borde
 <section id="setlist" hidden><h2>Setlist</h2>
 <div class="bar setpick"><select id="setadd" aria-label="Preset to add"></select><button id="setput">Add to setlist</button><button id="setprint">Print setlist</button></div>
 <ol id="setrows"></ol></section>
+<dialog id="welcome" aria-labelledby="weltitle"><h2 id="weltitle">Connect your Magicstomp</h2>
+<p>Switch the pedal on, plug in the USB cable, then press Connect. If the browser asks to use your MIDI devices, choose Allow.</p>
+<p id="welmsg" role="status"></p>
+<div class="bar"><button id="welgo" class="main">Connect</button><button id="weldemo" hidden>Try demo mode</button></div>
+<button id="welskip">Continue without the pedal</button></dialog>
 <div id="work"><section id="editor" hidden><div class="bar"><strong id="edtitle"></strong><button id="edsend">Send to pedal again</button><button id="edrevert">Revert this patch</button><button id="edclose">Close</button></div>
 <div class="bar"><label>Effect type <select id="edtype"></select></label><button id="edab" disabled>Compare with stored</button><button id="edsave">Save preset</button><label class="file">Load preset<input id="edload" type="file" accept=".syx" hidden></label></div><div id="edbody"></div><p><small>You hear changes straight away if connected. They are stored only when you press Write changes to pedal.</small></p></section>
 <div id="side"><div class="bar"><input id="search" type="search" placeholder="Search name"><select id="type"><option value="">All effect types</option></select></div>
 <table><thead><tr><th>#</th><th>Name</th><th>Effect type</th><th class="act">Actions</th></tr></thead><tbody id="list"></tbody></table></div></div>
 <p><small>Renaming and moving only change this list until you press Write. GPL-3.0. Message format taken from <a href="https://github.com/dulnikovsky/magicstompfrenzy">MagicstompFrenzy</a> by Robert Vetter. Not a Yamaha product.</small></p>
-<script src="params.js?v=44"></script>
+<script src="params.js?v=45"></script>
 <script>
 const TYPES=["Acoustic Multi", "Eight Band Parallel Delay", "Eight Band Series Delay", "Four Band 2 Tap Mod Delay", "Two Band 4 Tap Mod Delay", "Eight Multi Tap Mod Delay", "Two Band Long 4 Short Mod Delay", "Short Medium Long Mod Delay", "Amp Simulator", "Reverb", "Early Ref", "Gate Reverb", "Reverse Gate", "Mono Delay", "Stereo Delay", "Mod Delay", "Delay LCR", "Echo", "Chorus", "Flange", "Symphonic", "Phaser", "Auto Pan", "Tremolo", "HQ Pitch", "Dual Pitch", "Rotary", "Ring Mod", "Mod Filter", "Digital Distortion", "Dyna Filter", "Dyna Flange", "Dyna Phaser", "Reverb Chorus Parallel", "Reverb Chorus Serial", "Reverb Flange Parallel", "Reverb Flange Serial", "Reverb Symphonic Parallel", "Reverb Symphonic Serial", "Reverb Pan", "Delay Early Ref Parallel", "Delay Early Ref Serial", "Delay Reverb Parallel", "Delay Reverb Serial", "Distortion Delay", "Multi Filter", "M Band Dyna", "Distortion", "Vintage Flange", "Mono Vintage Phaser", "Stereo Vintage Phaser", "Three Band Parametric EQ", "Spring Reverb", "Tape Echo", "Compressor", "Amp Multi Chorus", "Amp Multi Flange", "Amp Multi Tremolo", "Amp Multi Phaser", "Distortion Multi Chorus", "Distortion Multi Flange", "Distortion Multi Tremolo", "Distortion Multi Phaser", "Bass Preamp"];
 const HEAD=[0xF0,0x43,0x7D,0x30,0x55,0x42,0x39,0x39];
@@ -892,4 +904,4 @@ $('print').onclick=()=>window.print();
 $('search').oninput=$('type').onchange=render;
 recall();
 </script>
-<script src="extras.js?v=44"></script></body></html>
+<script src="extras.js?v=45"></script></body></html>
