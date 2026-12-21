@@ -27,7 +27,12 @@ fieldset{border:1px solid #2b2937;border-radius:8px;margin:10px 0}legend{color:#
 .grille{height:150px;margin-top:10px;border-radius:8px;border:3px solid #2a2a2f;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#0000 0 3px,#ffffff12 3px 4px),repeating-linear-gradient(-45deg,#0000 0 3px,#ffffff12 3px 4px),#111114}
 .board{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch;justify-content:center}
 .stomp{display:flex;flex-direction:column;gap:10px;width:200px;padding:12px;border-radius:14px;color:#fff;background:linear-gradient(160deg,hsl(var(--h) 45% 38%),hsl(var(--h) 50% 20%));border:1px solid hsl(var(--h) 45% 55%);box-shadow:0 8px 20px #0008}
-.stomp.wide{width:370px}.stomp h3{margin:0;text-align:center;font-size:13px;text-transform:uppercase;letter-spacing:2px}
+.stomp.wide{width:370px}
+.stomp.white{color:#17171a;background:linear-gradient(160deg,#f4f4f2,#c9c9c6);border-color:#fff}.stomp.white .knob output{color:#17171a}
+.stomp.red{background:linear-gradient(160deg,#c03a32,#6e1a17);border-color:#e0665e}
+.stomp.blue{background:linear-gradient(160deg,#2f66c4,#16336b);border-color:#6794e6}
+.stomp.green{background:linear-gradient(160deg,#2f8f4a,#14482a);border-color:#5cc078}
+.stomp.gray{background:linear-gradient(160deg,#7b7d84,#41434a);border-color:#a4a6ad}.stomp h3{margin:0;text-align:center;font-size:13px;text-transform:uppercase;letter-spacing:2px}
 .stomp .knobs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px}.stomp .knob output{color:#fff}
 .stomp .param{display:block;font-size:12px}.stomp .param output{display:none}
 .stomp footer{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:8px}
@@ -40,7 +45,7 @@ fieldset{border:1px solid #2b2937;border-radius:8px;margin:10px 0}legend{color:#
 .grille span{padding:2px 18px;border:1px solid #777;border-radius:4px;background:#0c0c0e;letter-spacing:5px;font-weight:700;color:#d8d8de}
 @media print{:root{color-scheme:light}body{background:#fff;color:#000}.bar,progress,#status,.act{display:none}td input{color:#000}}
 </style></head><body>
-<h1>Magicstomp Manager <small>v14</small></h1>
+<h1>Magicstomp Manager <small>v15</small></h1>
 <div class="bar">
 <button id="connect" class="main">Connect</button>
 <select id="in" aria-label="MIDI input"></select><select id="out" aria-label="MIDI output"></select>
@@ -328,12 +333,15 @@ function isList(par){
   return all.length<=40&&all.filter(x=>!/^(-?\d|Thru|Off)/.test(x[1])).length>all.length/2;
 }
 function stomp(p,title,pars){
+  title=title||typeOf(p); // single-effect patches have no group name
   let hue=0;for(const ch of title)hue=(hue*31+ch.charCodeAt(0))%360;
   const knobs=pars.filter(x=>!isList(x));
   const box=el('div',{className:pars.length>6?'stomp wide':'stomp'},el('h3',{textContent:title||'Effect'}),
     el('div',{className:'knobs'},...knobs.map(x=>knob(p,x))),...pars.filter(isList).map(x=>control(p,x)),
     el('footer',{},el('i'),el('b')));
   box.style.setProperty('--h',hue);
+  const colour=[['noise gate','white'],['compressor','red'],['chorus','blue'],['delay','green'],['reverb','gray']].find(c=>title.toLowerCase().includes(c[0]));
+  if(colour)box.className+=' '+colour[1];
   return box;
 }
 function cabinet(p,pars){
